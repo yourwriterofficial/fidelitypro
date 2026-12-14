@@ -9,7 +9,8 @@ import {
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { useUserActivityTracker } from '../hooks/useUserActivityTracker';
-import { getUnreadInboxCount } from '../lib/supportInboxService';
+import { getUnreadInboxCount, hydrateInboxFromSupabase } from '../lib/supportInboxService';
+import NotificationBell from './NotificationBell';
 
 const NAV_SECTIONS = [
   {
@@ -42,9 +43,8 @@ const NAV_SECTIONS = [
     items: [
       { path: '/admin/users',            icon: Users,       label: 'Users'          },
       { path: '/admin/kyc',              icon: ShieldCheck, label: 'KYC Verifications' },
-      { path: '/admin/chat',             icon: MessageSquare,label: 'Live Chat'        },
+      { path: '/admin/inbox',            icon: MessageSquare, label: 'Support & Messages' },
       { path: '/admin/notifications',    icon: Bell,        label: 'Notifications'  },
-      { path: '/admin/inbox',            icon: Mail,        label: 'Support Inbox'  },
       { path: '/admin/announcements',    icon: Megaphone,   label: 'Announcements'  },
       { path: '/admin/email-templates',  icon: Mail,        label: 'Email Templates'},
       { path: '/admin/email-logs',       icon: Mail,        label: 'Email Logs'     },
@@ -62,12 +62,12 @@ const NAV_SECTIONS = [
 
 const allNavItems = NAV_SECTIONS.flatMap(s => s.items);
 
-// Hand-picked mobile bottom bar: Dashboard, Orders, Users, Live Chat, Settings
+// Hand-picked mobile bottom bar: Dashboard, Orders, Users, Messages, Settings
 const bottomNavItems = [
   { path: '/admin',           icon: allNavItems.find(i => i.path === '/admin')!.icon,           label: 'Dashboard' },
   { path: '/admin/orders',    icon: allNavItems.find(i => i.path === '/admin/orders')!.icon,    label: 'Orders'    },
   { path: '/admin/users',     icon: allNavItems.find(i => i.path === '/admin/users')!.icon,     label: 'Users'     },
-  { path: '/admin/chat',      icon: allNavItems.find(i => i.path === '/admin/chat')!.icon,      label: 'Live Chat' },
+  { path: '/admin/inbox',     icon: allNavItems.find(i => i.path === '/admin/inbox')!.icon,     label: 'Messages'  },
   { path: '/admin/settings',  icon: allNavItems.find(i => i.path === '/admin/settings')!.icon,  label: 'Settings'  },
 ];
 
@@ -92,6 +92,7 @@ export default function AdminLayout() {
       setUnreadInboxCount(getUnreadInboxCount());
     };
     updateInboxCount();
+    void hydrateInboxFromSupabase().then(() => updateInboxCount());
     window.addEventListener('rpm_inbound_email', updateInboxCount);
     window.addEventListener('storage', updateInboxCount);
     return () => {
@@ -121,11 +122,14 @@ export default function AdminLayout() {
 
     fetchNotificationsCount();
 
+    const onUpdated = () => { void fetchNotificationsCount(); };
+    window.addEventListener('rpm_notifications_updated', onUpdated);
+
     const notifChannel = supabase
-      .channel('admin_notif_bell_count')
+      .channel(`admin_notif_bell_count_${profile.id}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'notifications' },
+        { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${profile.id}` },
         () => {
           fetchNotificationsCount();
         }
@@ -133,11 +137,12 @@ export default function AdminLayout() {
       .subscribe();
 
     return () => {
+      window.removeEventListener('rpm_notifications_updated', onUpdated);
       supabase.removeChannel(notifChannel);
     };
   }, [profile?.id]);
 
-  const totalBellCount = unreadNotificationsCount + unreadInboxCount;
+  const totalBellCount = unreadNotificationsCount;
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -213,16 +218,7 @@ export default function AdminLayout() {
             </div>
           )}
           <div className="flex items-center gap-1">
-            <Link to="/admin/notifications"
-              className="relative p-2 rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
-              title="Admin Notifications">
-              <Bell size={18} className={location.pathname === '/admin/notifications' ? 'text-gray-900' : 'text-gray-400'} />
-              {totalBellCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[17px] h-[17px] flex items-center justify-center px-0.5 animate-pulse">
-                  {totalBellCount > 99 ? '99+' : totalBellCount}
-                </span>
-              )}
-            </Link>
+            <NotificationBell viewAllPath="/admin/notifications" />
             {!collapsed && (
               <Link to="/admin/chat"
                 className="relative p-2 rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
@@ -269,12 +265,12 @@ export default function AdminLayout() {
                       }`}>
                       <Icon size={16} className={active ? 'text-white' : 'text-gray-400 group-hover:text-gray-600'} />
                       {!collapsed && label}
-                      {!collapsed && label === 'Live Chat' && unreadChatCount > 0 && (
+                      {!collapsed && label === 'Support & Messages' && (unreadChatCount + unreadInboxCount) > 0 && (
                         <span className="ml-auto bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0">
-                          {unreadChatCount}
+                          {unreadChatCount + unreadInboxCount}
                         </span>
                       )}
-                      {collapsed && label === 'Live Chat' && unreadChatCount > 0 && (
+                      {collapsed && label === 'Support & Messages' && (unreadChatCount + unreadInboxCount) > 0 && (
                         <span className="absolute top-1 right-2 bg-red-500 w-2 h-2 rounded-full" />
                       )}
                       {!collapsed && label === 'Notifications' && totalBellCount > 0 && (
@@ -285,15 +281,7 @@ export default function AdminLayout() {
                       {collapsed && label === 'Notifications' && totalBellCount > 0 && (
                         <span className="absolute top-1 right-2 bg-red-500 w-2 h-2 rounded-full" />
                       )}
-                      {!collapsed && label === 'Support Inbox' && unreadInboxCount > 0 && (
-                        <span className="ml-auto bg-emerald-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0">
-                          {unreadInboxCount}
-                        </span>
-                      )}
-                      {collapsed && label === 'Support Inbox' && unreadInboxCount > 0 && (
-                        <span className="absolute top-1 right-2 bg-emerald-600 w-2 h-2 rounded-full" />
-                      )}
-                      {!collapsed && active && label !== 'Live Chat' && label !== 'Support Inbox' && label !== 'Notifications' && <ChevronRight size={12} className="ml-auto opacity-60" />}
+                      {!collapsed && active && label !== 'Support & Messages' && label !== 'Notifications' && <ChevronRight size={12} className="ml-auto opacity-60" />}
                     </Link>
                   );
                 })}
@@ -331,16 +319,7 @@ export default function AdminLayout() {
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <Link to="/admin/notifications"
-              className="relative p-2 rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
-              title="Admin Notifications">
-              <Bell size={19} className={location.pathname === '/admin/notifications' ? 'text-gray-900' : 'text-gray-500'} />
-              {totalBellCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[17px] h-[17px] flex items-center justify-center px-0.5 animate-pulse">
-                  {totalBellCount > 99 ? '99+' : totalBellCount}
-                </span>
-              )}
-            </Link>
+            <NotificationBell viewAllPath="/admin/notifications" />
             <Link to="/admin/chat"
               className="relative p-2 rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
               title="Support Live Chat">
@@ -423,19 +402,14 @@ export default function AdminLayout() {
                             active ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
                           }`}>
                           <Icon size={15} /> {label}
-                          {label === 'Live Chat' && unreadChatCount > 0 && (
+                          {label === 'Support & Messages' && (unreadChatCount + unreadInboxCount) > 0 && (
                             <span className="ml-auto bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0">
-                              {unreadChatCount}
+                              {unreadChatCount + unreadInboxCount}
                             </span>
                           )}
                           {label === 'Notifications' && totalBellCount > 0 && (
                             <span className="ml-auto bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0">
                               {totalBellCount}
-                            </span>
-                          )}
-                          {label === 'Support Inbox' && unreadInboxCount > 0 && (
-                            <span className="ml-auto bg-emerald-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0">
-                              {unreadInboxCount}
                             </span>
                           )}
                         </Link>

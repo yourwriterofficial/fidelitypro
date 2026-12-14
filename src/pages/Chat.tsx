@@ -6,16 +6,19 @@ import { usePushNotifications } from '../hooks/usePushNotifications';
 import { 
   Send, Check, CheckCheck, HelpCircle, RefreshCw, Bell, BellOff,
   Users, UserPlus, Search, X, ShieldAlert, UserCheck, CheckCircle2,
-  UserX, MessageSquare, Clock, ArrowLeft, Share2, Copy, Lock,
-  ShieldCheck, ChevronRight, MessageCircle
+  UserX, MessageSquare, ArrowLeft, Share2, Copy, Lock,
+  ShieldCheck
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { sendEmailAndLog, notifyUser, notifyAdmins } from '../lib/notify';
+import { notifyUser, notifyAdmins } from '../lib/notify';
 import { isDifferentDay, formatChatDateSeparator, formatMessageTime } from '../lib/chatDate';
 import AdminChat from './admin/AdminChat';
 import ChatTranslationBar from '../components/ChatTranslationBar';
 import IncomingTranslation from '../components/IncomingTranslation';
 import { getSentTranslation, saveSentTranslation } from '../lib/translator';
+import type { EmailThread } from '../lib/supportInboxService';
+import { fetchUserSupportEmailThreads } from '../lib/unifiedInboxSync';
+import SupportEmailThreadView from '../components/inbox/SupportEmailThreadView';
 
 interface SupportMessage {
   id: string;
@@ -39,6 +42,7 @@ interface FriendProfile {
   id: string;
   name: string;
   email: string;
+  username?: string | null;
   avatar_url?: string;
   browser_language?: string;
 }
@@ -50,6 +54,7 @@ interface FriendRequest {
   status: 'pending' | 'accepted' | 'declined';
   created_at: string;
   sender_profile?: FriendProfile;
+  receiver_profile?: FriendProfile;
 }
 
 type ContactRelationship = 'sponsor' | 'referral' | 'friend';
@@ -58,6 +63,7 @@ interface FriendUser {
   id: string;
   name: string;
   email: string;
+  username?: string | null;
   avatar_url?: string;
   lastMessage?: string;
   lastMessageTime?: string;
@@ -88,23 +94,30 @@ export default function Chat() {
   const { profile } = useAuthStore();
   const hasTranslationAccess = Boolean(profile?.is_admin || profile?.can_translate || (profile as any)?.has_translator || (profile as any)?.translator_access);
   const [searchParams, setSearchParams] = useSearchParams();
+  const isAdminPreview = searchParams.get('view') === 'user';
+  const updateChatParams = (next: Record<string, string>) => {
+    setSearchParams(isAdminPreview ? { view: 'user', ...next } : next);
+  };
   const { subscribed, subscribe, unsubscribe } = usePushNotifications(profile?.id);
 
   // Left Sidebar Tab: 'chats' | 'network' | 'support'
   const [sidebarTab, setSidebarTab] = useState<'chats' | 'network' | 'support'>('chats');
-  const [activeChat, setActiveChat] = useState<string | null>(null);
+  const [activeChat, setActiveChat] = useState<string | null>('support');
   const [activeFriend, setActiveFriend] = useState<FriendUser | null>(null);
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list');
 
   // Messages state
   const [supportMessages, setSupportMessages] = useState<SupportMessage[]>([]);
   const [directMessages, setDirectMessages] = useState<DirectMessage[]>([]);
+  const [emailThreads, setEmailThreads] = useState<EmailThread[]>([]);
+  const [activeEmailThreadId, setActiveEmailThreadId] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
 
   // Social & Network Contacts state
   const [friends, setFriends] = useState<FriendUser[]>([]);
   const [incomingRequests, setIncomingRequests] = useState<FriendRequest[]>([]);
+  const [outgoingRequests, setOutgoingRequests] = useState<FriendRequest[]>([]);
   const [rawRequests, setRawRequests] = useState<FriendRequest[]>([]);
   const [uplineContact, setUplineContact] = useState<NetworkContact | null>(null);
   const [downlineContacts, setDownlineContacts] = useState<NetworkContact[]>([]);
@@ -120,6 +133,18 @@ export default function Chat() {
   const [copiedLink, setCopiedLink] = useState(false);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showRequestsModal && !showAddUserModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowRequestsModal(false);
+        setShowAddUserModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showRequestsModal, showAddUserModal]);
 
   const referralLink = useMemo(() => {
     if (!profile?.referral_code) return `${window.location.origin}/signup`;
@@ -229,6 +254,7 @@ export default function Chat() {
       setRawRequests(reqs || []);
 
       const incoming: FriendRequest[] = [];
+      const outgoing: FriendRequest[] = [];
       const acceptedFriendIds: string[] = [];
 
       for (const r of (reqs || [])) {
@@ -239,6 +265,7 @@ export default function Chat() {
           }
         } else if (r.status === 'pending') {
           if (r.receiver_id === profile.id) incoming.push(r);
+          else if (r.sender_id === profile.id) outgoing.push(r);
         }
       }
 
@@ -268,18 +295,27 @@ export default function Chat() {
         ...acceptedFriendIds,
         ...Array.from(lastMsgMap.keys()),
         ...incoming.map(i => i.sender_id),
+        ...outgoing.map(o => o.receiver_id),
       ]));
 
       if (allContactIds.length > 0) {
-        const { data: userProfiles } = await supabase
+        let { data: userProfiles, error: profErr } = await supabase
           .from('profiles')
-          .select('id, name, email, avatar_url, browser_language')
+          .select('id, name, email, username, avatar_url, browser_language')
           .in('id', allContactIds);
+        if (profErr) {
+          const fallback = await supabase
+            .from('profiles')
+            .select('id, name, email, avatar_url, browser_language')
+            .in('id', allContactIds);
+          userProfiles = fallback.data as any;
+        }
 
-        const profileMap = new Map((userProfiles || []).map(p => [p.id, p]));
+        const profileMap = new Map((userProfiles || []).map((p: any) => [p.id, p]));
 
-        // Enrich incoming requests
+        // Enrich incoming & outgoing requests
         incoming.forEach(i => { i.sender_profile = profileMap.get(i.sender_id); });
+        outgoing.forEach(o => { o.receiver_profile = profileMap.get(o.receiver_id); });
 
         // Build active friends list
         const activeIds = Array.from(new Set([...acceptedFriendIds, ...Array.from(lastMsgMap.keys())]));
@@ -297,6 +333,7 @@ export default function Chat() {
             id: fId,
             name: p?.name || 'Investor Member',
             email: p?.email || '',
+            username: p?.username || null,
             avatar_url: p?.avatar_url,
             lastMessage: last?.body,
             lastMessageTime: last?.created_at,
@@ -319,6 +356,7 @@ export default function Chat() {
       }
 
       setIncomingRequests(incoming);
+      setOutgoingRequests(outgoing);
     } catch (err) {
       console.warn('Failed loading friends/requests:', err);
     }
@@ -357,6 +395,11 @@ export default function Chat() {
     fetchNetworkContacts();
     fetchFriendsAndRequests();
   }, [profile?.id]);
+
+  useEffect(() => {
+    if (!profile?.id) return;
+    fetchUserSupportEmailThreads(profile.id, profile.email).then(setEmailThreads).catch(() => {});
+  }, [profile?.id, profile?.email]);
 
   // Handle URL query parameters (?tab=support or ?user=<id>)
   useEffect(() => {
@@ -559,7 +602,7 @@ export default function Chat() {
       setActiveChat(contact.id);
       setActiveFriend(targetFriend);
       setMobileView('chat');
-      setSearchParams({ user: contact.id });
+      updateChatParams({ user: contact.id });
       setSidebarTab('chats');
       fetchDirectMessages(contact.id);
       fetchFriendsAndRequests();
@@ -571,19 +614,33 @@ export default function Chat() {
 
   // Search users for new friend requests
   const handleSearchUsers = async () => {
-    if (!searchQuery.trim() || !profile) return;
+    const raw = searchQuery.trim();
+    const clean = raw.replace(/^@+/, '');
+    if (!clean || !profile) return;
     setSearching(true);
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, name, email, avatar_url')
-        .neq('id', profile.id)
-        .or(`name.ilike.%${searchQuery.trim()}%,email.ilike.%${searchQuery.trim()}%`)
-        .limit(10);
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('search_chat_users', {
+        search_query: clean,
+      });
+
+      let data: any[] | null = rpcData as any[] | null;
+      let error = rpcErr;
+
+      // Fallback if search_chat_users RPC is not yet deployed
+      if (rpcErr) {
+        const res = await supabase
+          .from('profiles')
+          .select('id, name, email, username, avatar_url')
+          .neq('id', profile.id)
+          .or(`name.ilike.%${clean}%,email.ilike.%${clean}%,username.ilike.%${clean}%`)
+          .limit(10);
+        data = res.data as any[] | null;
+        error = res.error;
+      }
 
       if (!error && data) {
         const existingFriendIds = new Set(friends.map(f => f.id));
-        setSearchResults(data.filter(u => !existingFriendIds.has(u.id)));
+        setSearchResults(data.filter((u: any) => !existingFriendIds.has(u.id)));
       }
     } catch (err) {
       console.warn('Search error:', err);
@@ -609,32 +666,16 @@ export default function Chat() {
         throw error;
       }
 
-      await notifyUser({
-        userId: targetUser.id,
-        title: 'New Connection Request',
-        message: `${profile.name || profile.email} sent you a connection request.`,
-        type: 'info',
-        link: '/app/chat',
-      });
-
-      if (targetUser.email) {
-        sendEmailAndLog(
-          targetUser.email,
-          `[RPM] Connection Request from ${profile.name || 'a Platform Member'}`,
-          `<p>${profile.name || profile.email} would like to connect with you on Rema Profit Machine. Log in to your inbox to accept and start chatting.</p>`
-        ).catch(() => {});
-      }
-
       toast.success(`Connection request sent to ${targetUser.name}!`);
       setSearchResults(prev => prev.filter(u => u.id !== targetUser.id));
-      fetchFriendsAndRequests();
+      await fetchFriendsAndRequests();
     } catch (err: any) {
       toast.error(err.message || 'Failed to send friend request');
     }
   };
 
   // Respond to friend request (Accept / Decline)
-  const handleRespondRequest = async (requestId: string, status: 'accepted' | 'declined', senderId: string) => {
+  const handleRespondRequest = async (requestId: string, status: 'accepted' | 'declined', _senderId: string) => {
     try {
       const { error } = await supabase
         .from('friend_requests')
@@ -643,19 +684,14 @@ export default function Chat() {
 
       if (error) throw error;
 
+      setIncomingRequests(prev => prev.filter(r => r.id !== requestId));
+
       if (status === 'accepted') {
         toast.success('Connection request accepted! You can now message each other.');
-        await notifyUser({
-          userId: senderId,
-          title: 'Connection Request Accepted',
-          message: `${profile?.name || 'A user'} accepted your connection request. You can now chat!`,
-          type: 'success',
-          link: '/app/chat',
-        });
       } else {
         toast.info('Connection request declined.');
       }
-      fetchFriendsAndRequests();
+      await fetchFriendsAndRequests();
     } catch (err: any) {
       toast.error(err.message || 'Failed to update request');
     }
@@ -740,16 +776,16 @@ export default function Chat() {
   // Filtered direct chats
   const filteredFriends = useMemo(() => {
     if (!chatFilter.trim()) return friends;
-    const q = chatFilter.toLowerCase();
-    return friends.filter(f => 
-      f.name.toLowerCase().includes(q) || 
+    const q = chatFilter.toLowerCase().trim().replace(/^@+/, '');
+    return friends.filter(f =>
+      f.name.toLowerCase().includes(q) ||
       f.email.toLowerCase().includes(q) ||
+      (f.username && f.username.toLowerCase().includes(q)) ||
       (f.lastMessage && f.lastMessage.toLowerCase().includes(q))
     );
   }, [friends, chatFilter]);
 
   const totalNetworkCount = (uplineContact ? 1 : 0) + downlineContacts.length;
-  const totalUnreadDirect = friends.reduce((sum, f) => sum + (f.unreadCount || 0), 0);
 
   if (showAdminDesk) {
     return (
@@ -772,7 +808,7 @@ export default function Chat() {
   }
 
   return (
-    <div className="flex-1 flex flex-col h-[calc(100dvh-150px)] lg:h-[calc(100dvh-120px)] min-h-[580px] mb-16 md:mb-0">
+    <div className="w-full min-w-0 flex-1 flex flex-col h-[calc(100dvh-150px)] lg:h-[calc(100dvh-120px)] min-h-[580px] mb-16 md:mb-0">
       {profile?.is_admin && (
         <div className="bg-amber-500 text-slate-950 px-4 py-1.5 rounded-2xl mb-2 flex items-center justify-between text-xs font-bold shadow-xs shrink-0">
           <span>Admin Preview: Member Inbox & Network View</span>
@@ -784,202 +820,232 @@ export default function Chat() {
           </button>
         </div>
       )}
-      <div className="flex-1 bg-white border border-gray-200/80 shadow-sm rounded-3xl flex overflow-hidden">
+      <div className="w-full min-w-0 flex-1 bg-white border border-slate-200 shadow-sm rounded-2xl flex overflow-hidden">
       
-      {/* ── LEFT COLUMN: INBOX & DISCOVERY PANEL ───────────────────────────── */}
-      <div className={`w-full lg:w-80 xl:w-96 border-r border-slate-200/80 flex flex-col shrink-0 bg-slate-50/60 ${
-        mobileView === 'chat' ? 'hidden lg:flex' : 'flex'
+      {/* ── LEFT COLUMN: WHATSAPP-STYLE CHATS SIDEBAR ──────────────── */}
+      <div className={`w-full min-w-0 md:w-[290px] lg:w-[340px] xl:w-[370px] border-r border-slate-200 flex flex-col shrink-0 bg-white ${
+        mobileView === 'chat' ? 'hidden md:flex' : 'flex'
       }`}>
 
-        {/* 1. Header with Title & Quick Actions */}
-        <div className="p-4 border-b border-gray-100 bg-white">
-          <div className="flex justify-between items-center mb-3">
-            <div>
-              <h2 className="font-extrabold text-base text-gray-900 tracking-tight flex items-center gap-1.5">
-                <span>Inbox & Messages</span>
-              </h2>
-              <p className="text-[11px] text-gray-500 font-medium">Chat 1-on-1 with people you know</p>
-            </div>
+        {/* 1. WhatsApp-style Header */}
+        <div className="px-4 py-3 bg-[#f0f2f5] border-b border-slate-200/80">
+          <div className="flex justify-between items-center">
+            <h2 className="font-bold text-lg text-slate-900 tracking-tight">Chats</h2>
 
             <div className="flex items-center gap-1.5">
-              {incomingRequests.length > 0 && (
-                <button
-                  onClick={() => setShowRequestsModal(true)}
-                  className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow-xs transition animate-pulse flex items-center gap-1"
-                  title="Pending connection requests"
-                >
-                  <Clock size={12} /> {incomingRequests.length}
-                </button>
-              )}
+              <button
+                onClick={() => setShowRequestsModal(true)}
+                className="relative p-2 hover:bg-black/5 text-slate-600 hover:text-slate-900 rounded-full transition"
+                title="Friend requests & confirmations"
+              >
+                <UserCheck size={18} />
+                {(incomingRequests.length + outgoingRequests.length) > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 bg-[#25D366] text-white rounded-full text-[10px] font-bold flex items-center justify-center">
+                    {incomingRequests.length + outgoingRequests.length}
+                  </span>
+                )}
+              </button>
 
               <button
                 onClick={handleShareInvite}
-                className="p-2 hover:bg-gray-100 text-gray-600 hover:text-brand rounded-xl transition"
-                title="Invite people you know to chat"
+                className="p-2 hover:bg-black/5 text-slate-600 hover:text-slate-900 rounded-full transition"
+                title="Invite people you know"
               >
                 <Share2 size={17} />
               </button>
 
               <button
                 onClick={() => { setShowAddUserModal(true); setSearchResults([]); setSearchQuery(''); }}
-                className="flex items-center gap-1 px-2.5 py-1.5 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs font-bold shadow-xs transition"
-                title="Start a new chat or find a friend"
+                className="w-8 h-8 bg-[#00a884] hover:bg-[#008f72] text-white rounded-full flex items-center justify-center transition shadow-xs"
+                title="Find someone & send friend request"
               >
-                <UserPlus size={14} />
-                <span>New</span>
+                <UserPlus size={16} />
               </button>
             </div>
           </div>
-
-          {/* 2. Top Segmented Navigation Switcher */}
-          <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-2xl text-[11px] font-bold text-slate-600 select-none">
+          {sidebarTab === 'network' && (
             <button
+              type="button"
               onClick={() => setSidebarTab('chats')}
-              className={`py-2 px-1 rounded-xl transition flex items-center justify-center gap-1.5 relative ${
-                sidebarTab === 'chats'
-                  ? 'bg-white text-slate-900 shadow-xs font-extrabold'
-                  : 'hover:text-slate-900 hover:bg-slate-200/50'
-              }`}
+              className="mt-2 text-xs font-semibold text-[#00a884] hover:underline inline-flex items-center gap-1"
             >
-              <MessageCircle size={13} className={sidebarTab === 'chats' ? 'text-brand' : 'text-slate-400'} />
-              <span className="truncate">Direct</span>
-              {totalUnreadDirect > 0 && (
-                <span className="w-4 h-4 rounded-full bg-brand text-white text-[9px] font-extrabold flex items-center justify-center shrink-0">
-                  {totalUnreadDirect}
-                </span>
-              )}
+              <ArrowLeft size={12} /> Back to all chats
             </button>
-
-            <button
-              onClick={() => setSidebarTab('network')}
-              className={`py-2 px-1 rounded-xl transition flex items-center justify-center gap-1.5 relative ${
-                sidebarTab === 'network'
-                  ? 'bg-white text-slate-900 shadow-xs font-extrabold'
-                  : 'hover:text-slate-900 hover:bg-slate-200/50'
-              }`}
-            >
-              <Users size={13} className={sidebarTab === 'network' ? 'text-indigo-600' : 'text-slate-400'} />
-              <span className="truncate">Network</span>
-              {totalNetworkCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold shrink-0">
-                  {totalNetworkCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => {
-                setSidebarTab('support');
-                setActiveChat('support');
-                setActiveFriend(null);
-                setSearchParams({ tab: 'support' });
-                setMobileView('chat');
-              }}
-              className={`py-2 px-1 rounded-xl transition flex items-center justify-center gap-1.5 ${
-                sidebarTab === 'support' || activeChat === 'support'
-                  ? 'bg-white text-slate-900 shadow-xs font-extrabold'
-                  : 'hover:text-slate-900 hover:bg-slate-200/50'
-              }`}
-            >
-              <ShieldCheck size={13} className="text-emerald-600" />
-              <span className="truncate">Support</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
-            </button>
-          </div>
+          )}
         </div>
 
-        {/* ── TAB 1: DIRECT CHATS (CONVERSATIONS WITH FRIENDS & CONTACTS) ── */}
-        {sidebarTab === 'chats' && (
+        {/* ── MAIN UNIFIED SIDEBAR (SEARCH + REQUESTS + PINNED SUPPORT + CHATS) ── */}
+        {sidebarTab !== 'network' && (
           <div className="flex-1 flex flex-col min-h-0">
-            {/* Search within conversations */}
-            {friends.length > 0 && (
-              <div className="p-3 border-b border-gray-100 bg-white">
-                <div className="relative">
-                  <Search size={14} className="absolute left-3 top-2.5 text-gray-400" />
-                  <input
-                    type="text"
-                    value={chatFilter}
-                    onChange={e => setChatFilter(e.target.value)}
-                    placeholder="Search direct conversations..."
-                    className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-gray-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-brand outline-none"
-                  />
-                </div>
+            {/* Always-visible WhatsApp-style Search Bar */}
+            <div className="px-3 py-2 border-b border-slate-100 bg-white">
+              <div className="relative">
+                <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
+                <input
+                  type="text"
+                  value={chatFilter}
+                  onChange={e => setChatFilter(e.target.value)}
+                  placeholder="Search or start new chat"
+                  className="w-full pl-9 pr-3 py-1.5 bg-[#f0f2f5] rounded-lg text-xs text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[#00a884]"
+                />
               </div>
-            )}
+            </div>
 
-            {/* Direct Messages List */}
+            {/* Chats List */}
             <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100">
-              
-              {/* Always Pinned Official Support Desk Channel */}
-              <button
-                onClick={() => {
-                  setActiveChat('support');
-                  setActiveFriend(null);
-                  setSidebarTab('support');
-                  setSearchParams({ tab: 'support' });
-                  setMobileView('chat');
-                }}
-                className={`w-full p-3.5 flex items-start gap-3 transition text-left border-l-4 ${
-                  activeChat === 'support'
-                    ? 'bg-emerald-50/80 border-emerald-600 shadow-xs'
-                    : 'border-transparent hover:bg-white'
-                }`}
-              >
-                <div className="relative shrink-0 mt-0.5">
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-brand to-emerald-600 text-white font-bold flex items-center justify-center text-sm shadow-xs">
-                    <MessageSquare size={17} />
-                  </div>
-                  <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full" />
-                </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex justify-between items-center">
-                    <h4 className="font-bold text-xs text-slate-900 truncate flex items-center gap-1">
-                      <span className="truncate">RPM Support Desk</span>
-                      <CheckCircle2 size={13} className="text-blue-500 shrink-0" />
-                    </h4>
-                    <span className="text-[10px] text-emerald-600 font-bold shrink-0 ml-1">Live</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 mt-0.5 mb-1">
-                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      24/7 Priority Concierge
+              {/* Inline Incoming Friend Requests (Accept / Decline right in sidebar) */}
+              {incomingRequests.length > 0 && (
+                <div className="p-2.5 bg-amber-50/70 border-b border-amber-100 space-y-2">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[11px] font-bold text-amber-800">
+                      Friend Requests ({incomingRequests.length})
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowRequestsModal(true)}
+                      className="text-[10px] font-semibold text-amber-700 hover:underline"
+                    >
+                      View all
+                    </button>
                   </div>
-                  <p className="text-[11px] text-slate-500 truncate leading-tight">
-                    {supportMessages.length > 0 
-                      ? supportMessages[supportMessages.length - 1].body 
-                      : 'Ask about deposits, staking yields & deeds...'}
-                  </p>
+                  {incomingRequests.slice(0, 2).map(req => (
+                    <div key={req.id} className="bg-white rounded-xl p-2.5 border border-amber-200/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-900 truncate">
+                          {req.sender_profile?.name || 'Member'}
+                        </p>
+                        <p className="text-[10px] text-slate-500 truncate">
+                          {req.sender_profile?.email}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleRespondRequest(req.id, 'accepted', req.sender_id)}
+                          className="px-2.5 py-1 bg-[#00a884] hover:bg-[#008f72] text-white rounded-lg text-[11px] font-semibold"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRespondRequest(req.id, 'declined', req.sender_id)}
+                          className="p-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg"
+                          title="Decline"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </button>
+              )}
 
-              {friends.length === 0 ? (
-                <div className="p-5 text-center space-y-3.5 my-auto">
-                  <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
-                    <Users size={22} className="text-indigo-600" />
+              {/* Pinned Official Support Desk (WhatsApp Pinned Chat Row) */}
+              <div>
+                <button
+                  onClick={() => {
+                    setActiveEmailThreadId(null);
+                    setActiveChat('support');
+                    setActiveFriend(null);
+                    setSidebarTab('chats');
+                    updateChatParams({ tab: 'support' });
+                    setMobileView('chat');
+                  }}
+                  className={`w-full px-3.5 py-3 flex items-center gap-3 transition text-left ${
+                    activeChat === 'support' && !activeEmailThreadId
+                      ? 'bg-[#f0f2f5]'
+                      : 'bg-white hover:bg-[#f5f6f6]'
+                  }`}
+                >
+                  <div className="relative shrink-0">
+                    <div className="w-11 h-11 rounded-full bg-[#00a884] text-white flex items-center justify-center">
+                      <ShieldCheck size={20} />
+                    </div>
+                    <span className="absolute bottom-0 right-0 w-3 h-3 bg-[#25D366] border-2 border-white rounded-full" />
                   </div>
-                  <div>
-                    <h4 className="font-bold text-xs text-slate-900">Direct Peer Conversations</h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed max-w-xs mx-auto">
-                      Connect 1-on-1 with your sponsor, downlines, or search verified investors by email.
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-semibold text-sm text-slate-900 truncate flex items-center gap-1">
+                        <span className="truncate">RPM Support Desk</span>
+                        <CheckCircle2 size={13} className="text-[#00a884] shrink-0" />
+                      </h4>
+                      <span className="text-[10px] font-semibold text-[#00a884] bg-emerald-50 px-1.5 py-0.5 rounded shrink-0">
+                        Pinned
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 truncate mt-0.5">
+                      {supportMessages.length > 0
+                        ? supportMessages[supportMessages.length - 1].body
+                        : 'Deposits, staking & account help'}
                     </p>
                   </div>
+                </button>
+                {emailThreads.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveEmailThreadId(t.id);
+                      setActiveChat('support');
+                      setActiveFriend(null);
+                      setMobileView('chat');
+                    }}
+                    className={`w-full px-3.5 py-2.5 text-left transition flex items-center justify-between gap-2 border-t border-slate-100 ${
+                      activeEmailThreadId === t.id
+                        ? 'bg-[#f0f2f5]'
+                        : 'bg-white hover:bg-[#f5f6f6]'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs font-semibold text-slate-900 truncate block">{t.subject}</span>
+                      <span className="text-[11px] text-slate-500 truncate block">
+                        {t.messages[t.messages.length - 1]?.bodyText || 'Support email thread'}
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-medium capitalize px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
+                      {t.status}
+                    </span>
+                  </button>
+                ))}
+              </div>
 
-                  <div className="space-y-2 pt-1 max-w-xs mx-auto">
+              {/* Outgoing Sent Friend Requests Awaiting Acceptance */}
+              {outgoingRequests.length > 0 && (
+                <div className="px-3.5 py-2.5 bg-slate-50/70 flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-600 truncate">
+                    <strong className="font-semibold">{outgoingRequests.length}</strong> sent request{outgoingRequests.length > 1 ? 's' : ''} awaiting acceptance
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowRequestsModal(true)}
+                    className="text-[11px] font-semibold text-[#00a884] hover:underline shrink-0"
+                  >
+                    Status
+                  </button>
+                </div>
+              )}
+
+              {friends.length === 0 ? (
+                <div className="p-6 text-center space-y-3">
+                  <p className="text-xs font-semibold text-slate-700">No direct chats yet</p>
+                  <p className="text-[11px] text-slate-500 leading-relaxed max-w-[230px] mx-auto">
+                    Find someone by name or email and send a friend request. Chat unlocks once they accept.
+                  </p>
+                  <div className="flex items-center justify-center gap-2 pt-1">
                     <button
                       onClick={() => { setShowAddUserModal(true); setSearchResults([]); setSearchQuery(''); }}
-                      className="w-full py-2 px-3 bg-brand hover:bg-brand-dark text-white font-bold rounded-xl text-xs transition shadow-xs flex items-center justify-center gap-1.5"
+                      className="px-3 py-1.5 bg-[#00a884] hover:bg-[#008f72] text-white font-semibold rounded-full text-xs transition inline-flex items-center gap-1.5"
                     >
                       <UserPlus size={13} />
-                      <span>Find Member by Name / Email</span>
+                      <span>Find Person</span>
                     </button>
-
                     <button
                       onClick={copyInviteLink}
-                      className="w-full py-1.5 px-3 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs transition border border-slate-200 flex items-center justify-center gap-1.5"
+                      className="px-3 py-1.5 bg-[#f0f2f5] hover:bg-slate-200 text-slate-700 font-semibold rounded-full text-xs transition inline-flex items-center gap-1.5"
                     >
                       <Copy size={12} />
-                      <span>{copiedLink ? 'Link Copied!' : 'Copy Chat Invite Link'}</span>
+                      <span>{copiedLink ? 'Copied!' : 'Invite'}</span>
                     </button>
                   </div>
                 </div>
@@ -995,17 +1061,17 @@ export default function Chat() {
                         setActiveChat(f.id);
                         setActiveFriend(f);
                         setMobileView('chat');
-                        setSearchParams({ user: f.id });
+                        updateChatParams({ user: f.id });
                       }}
-                      className={`w-full p-3.5 flex items-start gap-3 transition text-left border-l-4 ${
+                      className={`w-full px-3.5 py-3 flex items-center gap-3 transition text-left ${
                         active
-                          ? 'bg-brand/5 border-brand'
-                          : 'border-transparent hover:bg-gray-50/70'
+                          ? 'bg-[#f0f2f5]'
+                          : 'bg-white hover:bg-[#f5f6f6]'
                       }`}
                     >
                       {/* Avatar */}
-                      <div className="relative shrink-0 mt-0.5">
-                        <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-100 to-indigo-50 text-indigo-700 font-bold flex items-center justify-center text-sm border border-indigo-200 shadow-xs">
+                      <div className="relative shrink-0">
+                        <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-sm border border-emerald-200">
                           {f.name.charAt(0).toUpperCase()}
                         </div>
                         {f.unreadCount && f.unreadCount > 0 ? (
@@ -1182,28 +1248,28 @@ export default function Chat() {
             </div>
 
             {/* 3. Invite Link Sharing Strip */}
-            <div className="p-3.5 bg-slate-900 text-white rounded-2xl shadow-sm space-y-2.5">
+            <div className="p-4 bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 text-white rounded-2xl shadow-sm space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold flex items-center gap-1.5">
-                  <Share2 size={13} className="text-indigo-400" />
+                  <Share2 size={13} className="text-emerald-200" />
                   <span>Invite Friends to Chat</span>
                 </span>
-                <span className="text-[10px] text-emerald-400 font-bold">1-Click Share</span>
+                <span className="text-[10px] text-emerald-200 font-bold">1-Click Share</span>
               </div>
-              <p className="text-[11px] text-slate-300 leading-relaxed">
+              <p className="text-[11px] text-emerald-100/90 leading-relaxed">
                 Send your invite link to colleagues or family so they connect with you instantly on RPM.
               </p>
               <div className="flex gap-2">
                 <button
                   onClick={copyInviteLink}
-                  className="flex-1 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 border border-white/10"
+                  className="flex-1 py-1.5 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 border border-white/20"
                 >
                   <Copy size={12} />
                   <span>{copiedLink ? 'Copied!' : 'Copy Link'}</span>
                 </button>
                 <button
                   onClick={handleShareInvite}
-                  className="px-3 py-1.5 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
+                  className="px-3 py-1.5 bg-white text-emerald-900 hover:bg-emerald-50 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
                 >
                   <Share2 size={12} />
                   <span>Share</span>
@@ -1216,51 +1282,68 @@ export default function Chat() {
           </div>
         )}
 
-        {/* ── TAB 3: SUPPORT DESK SUMMARY TILE ──────────────────────────────── */}
+        {/* ── TAB 3: CLEAN SUPPORT LIST ──────────────────────────────── */}
         {sidebarTab === 'support' && (
-          <div className="p-4 space-y-3 flex-1 overflow-y-auto">
-            <div className="p-4 bg-slate-900 text-white rounded-3xl space-y-3 shadow-md">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand to-indigo-600 flex items-center justify-center font-bold text-xs text-white">
-                    <MessageSquare size={14} />
-                  </div>
-                  <div>
-                    <h4 className="font-extrabold text-xs flex items-center gap-1">
-                      <span>RPM Official Support</span>
-                      <CheckCircle2 size={12} className="text-blue-400" />
-                    </h4>
-                    <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                      24/7 Live Concierge
-                    </span>
-                  </div>
-                </div>
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveEmailThreadId(null);
+                setActiveChat('support');
+                setMobileView('chat');
+                updateChatParams({ tab: 'support' });
+              }}
+              className={`w-full px-4 py-3.5 flex items-start gap-3 transition text-left ${
+                activeChat === 'support' && !activeEmailThreadId
+                  ? 'bg-emerald-50/70'
+                  : 'hover:bg-slate-50'
+              }`}
+            >
+              <div className="w-9 h-9 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 mt-0.5">
+                <MessageSquare size={16} />
               </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-900 truncate flex items-center gap-1">
+                    RPM Support Desk
+                    <CheckCircle2 size={12} className="text-blue-500 shrink-0" />
+                  </span>
+                  <span className="text-[10px] font-semibold text-emerald-600 shrink-0">Live</span>
+                </div>
+                <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                  {supportMessages.length > 0
+                    ? supportMessages[supportMessages.length - 1].body
+                    : 'Direct chat with compliance & finance support'}
+                </p>
+              </div>
+            </button>
 
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Direct executive desk for deposit verifications, staking yields, and property contracts.
-              </p>
-
+            {emailThreads.map((t) => (
               <button
+                key={t.id}
+                type="button"
                 onClick={() => {
+                  setActiveEmailThreadId(t.id);
                   setActiveChat('support');
                   setMobileView('chat');
-                  setSearchParams({ tab: 'support' });
                 }}
-                className="w-full py-2 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5"
+                className={`w-full px-4 py-3.5 text-left transition flex items-start justify-between gap-2 ${
+                  activeEmailThreadId === t.id ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                }`}
               >
-                <span>Open Live Support Desk</span>
-                <ChevronRight size={14} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-900 truncate">{t.subject}</span>
+                    <span className="text-[10px] font-medium capitalize px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
+                      {t.status}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                    {t.messages[t.messages.length - 1]?.bodyText || 'Support email thread'}
+                  </p>
+                </div>
               </button>
-            </div>
-
-            <div className="p-3 bg-emerald-50/60 border border-emerald-200/60 rounded-2xl text-xs text-emerald-900 space-y-1">
-              <strong className="font-bold block">Need immediate account help?</strong>
-              <p className="text-[11px] text-emerald-800 leading-relaxed">
-                All messages here are routed with priority to official compliance and finance officers.
-              </p>
-            </div>
+            ))}
           </div>
         )}
 
@@ -1268,101 +1351,37 @@ export default function Chat() {
 
       {/* ── CENTER / RIGHT: CHAT DISPLAY PANE ──────────────────────────────── */}
       <div className={`flex-1 flex flex-col min-w-0 bg-white ${
-        mobileView === 'list' ? 'hidden lg:flex' : 'flex'
+        mobileView === 'list' ? 'hidden md:flex' : 'flex'
       }`}>
         
-        {/* If no chat is active, show welcome & discovery screen */}
+        {/* Minimal fallback if no chat is active */}
         {!activeChat ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-6 md:p-10 text-center bg-slate-50/50 overflow-y-auto">
-            <div className="max-w-lg w-full p-6 sm:p-8 bg-white border border-slate-200/80 rounded-3xl shadow-sm space-y-6">
-              
-              <div className="w-16 h-16 bg-gradient-to-tr from-brand/10 via-indigo-50 to-emerald-50 text-brand rounded-3xl flex items-center justify-center mx-auto shadow-inner ring-4 ring-brand/5">
-                <MessageSquare size={30} className="text-brand" />
-              </div>
-
-              <div className="space-y-1.5">
-                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Executive Messenger & Support</h2>
-                <p className="text-xs text-slate-500 leading-relaxed max-w-sm mx-auto">
-                  Secure peer-to-peer discussions with verified members, direct sponsor communications, and 24/7 priority support concierge.
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-3 pt-1 text-left">
-                {/* Support Desk Action Card */}
-                <button
-                  onClick={() => {
-                    setActiveChat('support');
-                    setSidebarTab('support');
-                    setSearchParams({ tab: 'support' });
-                    setMobileView('chat');
-                  }}
-                  className="flex-1 p-4 bg-gradient-to-br from-emerald-50/80 to-teal-50/40 hover:from-emerald-100/80 hover:to-teal-100/60 border border-emerald-200/70 rounded-2xl transition group shadow-xs"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-                      <ShieldCheck size={18} />
-                    </div>
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Live Concierge
-                    </span>
-                  </div>
-                  <h3 className="font-extrabold text-xs text-slate-900 group-hover:text-emerald-700 transition">
-                    RPM Official Support
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                    Direct assistance for deposits, staking yields & deeds.
-                  </p>
-                </button>
-
-                {/* Network Action Card */}
-                <button
-                  onClick={() => {
-                    setSidebarTab('network');
-                    setMobileView('list');
-                  }}
-                  className="flex-1 p-4 bg-gradient-to-br from-indigo-50/80 to-slate-50 hover:from-indigo-100/80 hover:to-slate-100 border border-indigo-200/70 rounded-2xl transition group shadow-xs"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
-                      <Users size={18} />
-                    </div>
-                    <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100/80 px-2 py-0.5 rounded-full">
-                      {totalNetworkCount} Active
-                    </span>
-                  </div>
-                  <h3 className="font-extrabold text-xs text-slate-900 group-hover:text-indigo-700 transition">
-                    Investment Network
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                    Message your sponsor or investors you introduced.
-                  </p>
-                </button>
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-                <span className="flex items-center gap-1.5 text-[11px]">
-                  <Lock size={12} className="text-slate-400 shrink-0" />
-                  <span>End-to-end encrypted direct channels</span>
-                </span>
-                <button 
-                  onClick={handleShareInvite} 
-                  className="font-bold text-brand hover:underline flex items-center gap-1 text-[11px]"
-                >
-                  <Share2 size={12} /> Invite colleague to chat
-                </button>
-              </div>
-
+          <div className="flex-1 flex flex-col items-center justify-center p-6 bg-slate-50/40 text-center">
+            <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center mb-2.5">
+              <MessageSquare size={18} />
             </div>
+            <p className="text-sm font-semibold text-slate-700">Select a conversation</p>
+            <p className="text-xs text-slate-400 mt-0.5">Choose Support or a friend from the left.</p>
           </div>
+        ) : activeEmailThreadId && emailThreads.find((t) => t.id === activeEmailThreadId) ? (
+          <SupportEmailThreadView
+            thread={emailThreads.find((t) => t.id === activeEmailThreadId)!}
+            userId={profile?.id || ''}
+            userEmail={profile?.email || ''}
+            userName={profile?.name || 'Investor'}
+            onBack={() => setMobileView('list')}
+            onThreadUpdated={(updated) => {
+              setEmailThreads((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+            }}
+          />
         ) : (
           <>
-            {/* Chat Pane Header */}
-            <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-2 text-white shrink-0 shadow-md">
+            {/* WhatsApp-style Chat Pane Header */}
+            <div className="bg-[#f0f2f5] border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-2 text-slate-900 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   onClick={() => setMobileView('list')}
-                  className="p-1.5 hover:bg-white/10 rounded-lg text-gray-300 lg:hidden shrink-0"
+                  className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 md:hidden shrink-0"
                   title="Back to conversation list"
                 >
                   <ArrowLeft size={17} />
@@ -1370,44 +1389,44 @@ export default function Chat() {
 
                 {activeChat === 'support' ? (
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 bg-gradient-to-tr from-brand to-indigo-600 rounded-2xl flex items-center justify-center text-white font-bold text-sm shadow-md shrink-0 ring-2 ring-emerald-500/20">
-                      <MessageSquare size={18} />
+                    <div className="w-9 h-9 bg-brand rounded-xl flex items-center justify-center text-white shrink-0">
+                      <MessageSquare size={17} />
                     </div>
                     <div className="min-w-0">
-                      <h1 className="font-bold text-sm flex items-center gap-1.5 truncate">
-                        <span className="truncate">RPM Official Support Desk</span>
-                        <CheckCircle2 size={14} className="text-blue-400 shrink-0" />
+                      <h1 className="font-bold text-sm flex items-center gap-1.5 truncate text-slate-900">
+                        <span className="truncate">RPM Support Desk</span>
+                        <CheckCircle2 size={14} className="text-blue-500 shrink-0" />
                       </h1>
-                      <p className="text-[10px] text-emerald-400 font-bold flex items-center gap-1.5 mt-0.5">
-                        <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-ping shrink-0" />
-                        Verified Official Account • 24/7 Live Concierge
+                      <p className="text-[11px] text-emerald-600 font-medium flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full shrink-0" />
+                        Online · 24/7 Support
                       </p>
                     </div>
                   </div>
                 ) : (
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 bg-white/10 text-white rounded-2xl flex items-center justify-center font-bold text-sm shrink-0 border border-white/10">
+                    <div className="w-9 h-9 bg-slate-100 text-slate-700 rounded-xl flex items-center justify-center font-bold text-sm shrink-0">
                       {activeFriend?.name.charAt(0).toUpperCase() || 'U'}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h1 className="font-bold text-sm truncate">{activeFriend?.name}</h1>
+                        <h1 className="font-bold text-sm truncate text-slate-900">{activeFriend?.name}</h1>
                         {activeFriend?.relationship === 'sponsor' ? (
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-purple-500/30 text-purple-200 border border-purple-400/30 shrink-0">
-                            Your Sponsor
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 shrink-0">
+                            Sponsor
                           </span>
                         ) : activeFriend?.relationship === 'referral' ? (
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 shrink-0">
-                            Your Referral
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 shrink-0">
+                            Referral
                           </span>
                         ) : (
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-blue-500/30 text-blue-200 border border-blue-400/30 shrink-0">
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
                             Connection
                           </span>
                         )}
                       </div>
-                      <p className="text-[10px] text-slate-300 truncate mt-0.5">
-                        {activeFriend?.email || 'Direct 1-on-1 Encrypted Channel'}
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {activeFriend?.email || 'Direct message'}
                       </p>
                     </div>
                   </div>
@@ -1419,10 +1438,10 @@ export default function Chat() {
                 <button
                   onClick={handlePushToggle}
                   title={subscribed ? "Push notifications active" : "Enable push alerts"}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition border shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition border shrink-0 ${
                     subscribed
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                      : 'bg-white/10 text-gray-300 border-white/5 hover:bg-white/15'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70'
                   }`}
                 >
                   {subscribed ? <Bell size={13} className="shrink-0" /> : <BellOff size={13} className="shrink-0" />}
@@ -1431,8 +1450,8 @@ export default function Chat() {
               )}
             </div>
 
-            {/* Messages Scroll Area */}
-            <div className="flex-1 overflow-y-auto overscroll-contain p-4 md:p-6 space-y-4 bg-slate-50/30">
+            {/* WhatsApp-style Chat Canvas */}
+            <div className="flex-1 overflow-y-auto overscroll-contain p-4 md:p-6 space-y-2.5 bg-[#efeae2]">
               
               {/* Direct Chat Privacy & Relationship Card */}
               {activeChat !== 'support' && activeFriend && (
@@ -1494,20 +1513,20 @@ export default function Chat() {
                       </div>
                     )}
                     <div className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[85%] md:max-w-[75%] min-w-[70px] rounded-2xl px-4 py-3 shadow-sm text-sm break-words whitespace-pre-wrap ${
-                        isMe 
-                          ? 'bg-gradient-to-br from-brand to-indigo-600 text-white rounded-tr-none border border-brand/5 shadow-brand/10' 
-                          : 'bg-white text-slate-800 rounded-tl-none border border-slate-200/80 shadow-slate-100'
+                      <div className={`max-w-[85%] md:max-w-[72%] min-w-[85px] rounded-xl px-3.5 py-2 shadow-xs text-sm break-words whitespace-pre-wrap ${
+                        isMe
+                          ? 'bg-[#d9fdd3] text-slate-900 rounded-tr-none'
+                          : 'bg-white text-slate-900 rounded-tl-none'
                       }`}>
                         {isSupportMode && isFromSupport && (
-                          <div className="flex items-center gap-1 mb-1">
-                            <span className={`text-[10px] font-extrabold ${isMe ? 'text-blue-200' : 'text-blue-600'}`}>RPM Support</span>
-                            <CheckCircle2 size={11} className={isMe ? 'text-blue-200' : 'text-blue-600'} />
+                          <div className="flex items-center gap-1 mb-0.5">
+                            <span className="text-[11px] font-bold text-[#00a884]">RPM Support</span>
+                            <CheckCircle2 size={11} className="text-[#00a884]" />
                           </div>
                         )}
                         {isSupportMode && !isFromSupport && !isMe && (
-                          <div className="flex items-center gap-1 mb-1">
-                            <span className="text-[10px] font-bold text-slate-500">Customer</span>
+                          <div className="flex items-center gap-1 mb-0.5">
+                            <span className="text-[11px] font-bold text-slate-600">Customer</span>
                           </div>
                         )}
                         <IncomingTranslation
@@ -1516,19 +1535,20 @@ export default function Chat() {
                           messageId={msg.id}
                           isMe={isMe}
                           currentUserId={profile?.id}
-                          className="leading-relaxed font-medium"
+                          className="leading-relaxed"
+                          lightBubble={true}
                         />
-                        
-                        <div className="flex items-center justify-end gap-1.5 mt-1.5">
-                          <span className={`text-[9px] font-medium tabular-nums ${isMe ? 'text-white/60' : 'text-gray-400'}`}>
+
+                        <div className="flex items-center justify-end gap-1 mt-1">
+                          <span className="text-[10px] tabular-nums text-slate-500">
                             {formatMessageTime(msg.created_at)}
                           </span>
                           {isMe && (
                             <span className="shrink-0">
                               {msg.read ? (
-                                <CheckCheck size={13} className="text-emerald-300" />
+                                <CheckCheck size={14} className="text-[#53bdeb]" />
                               ) : (
-                                <Check size={13} className="text-white/40" />
+                                <Check size={14} className="text-slate-400" />
                               )}
                             </span>
                           )}
@@ -1550,11 +1570,10 @@ export default function Chat() {
               currentUserId={profile?.id}
               className="px-4 pt-3 pb-1 bg-white border-t border-slate-100"
             />
-            {/* Input Form — a textarea is used so Enter solely inserts a line break;
-                messages ONLY send when the Send button is explicitly clicked. */}
-            <form 
-              onSubmit={(e) => { e.preventDefault(); }} 
-              className="p-4 bg-white border-t border-slate-100 flex gap-3 items-end shrink-0"
+            {/* WhatsApp-style Input Bar */}
+            <form
+              onSubmit={(e) => { e.preventDefault(); }}
+              className="px-4 py-2.5 bg-[#f0f2f5] border-t border-slate-200 flex gap-2.5 items-end shrink-0"
             >
               <textarea
                 rows={1}
@@ -1566,15 +1585,15 @@ export default function Chat() {
                     e.stopPropagation();
                   }
                 }}
-                placeholder={activeChat === 'support' ? "Type message to support desk..." : `Message ${activeFriend?.name || 'contact'}...`}
-                className="flex-1 border border-slate-200 rounded-2xl px-4 py-3 text-sm focus:ring-2 focus:ring-brand focus:border-transparent outline-none bg-slate-50/50 resize-none max-h-40 overflow-y-auto [field-sizing:content]"
+                placeholder={activeChat === 'support' ? "Type a message to Support..." : `Message ${activeFriend?.name || 'contact'}`}
+                className="flex-1 bg-white border border-slate-200/80 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#00a884] resize-none max-h-40 overflow-y-auto [field-sizing:content]"
                 disabled={sending}
               />
               <button
                 type="button"
                 onClick={() => handleSendMessage(text)}
                 disabled={!text.trim() || sending}
-                className="bg-brand hover:bg-brand-dark disabled:bg-gray-200 disabled:text-gray-400 text-white rounded-2xl p-3.5 transition shadow-md shadow-brand/10 shrink-0 flex items-center justify-center"
+                className="bg-[#00a884] hover:bg-[#008f72] disabled:bg-slate-300 disabled:text-slate-500 text-white rounded-full w-10 h-10 transition shrink-0 flex items-center justify-center"
               >
                 {sending ? <RefreshCw size={16} className="animate-spin" /> : <Send size={16} />}
               </button>
@@ -1665,7 +1684,7 @@ export default function Chat() {
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleSearchUsers()}
-                  placeholder="Search by full name or email..."
+                  placeholder="Search by @username, name, or email..."
                   className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-brand outline-none"
                 />
               </div>
@@ -1695,7 +1714,12 @@ export default function Chat() {
               {searchResults.map(u => (
                 <div key={u.id} className="py-2.5 flex justify-between items-center">
                   <div>
-                    <h5 className="font-bold text-xs text-gray-900">{u.name}</h5>
+                    <h5 className="font-bold text-xs text-gray-900">
+                      {u.name}
+                      {u.username && (
+                        <span className="ml-1.5 text-[11px] font-semibold text-[#00a884]">@{u.username}</span>
+                      )}
+                    </h5>
                     <p className="text-[10px] text-gray-400">{u.email}</p>
                   </div>
                   <button
@@ -1711,45 +1735,77 @@ export default function Chat() {
         </div>
       )}
 
-      {/* ── MODAL: PENDING CONNECTION REQUESTS ────────────────────────────── */}
+      {/* ── MODAL: FRIEND REQUESTS & CONFIRMATIONS ────────────────────────── */}
       {showRequestsModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4"
+          onKeyDown={(e) => { if (e.key === 'Escape') setShowRequestsModal(false); }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowRequestsModal(false); }}
+        >
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-gray-100 pb-3">
-              <h3 className="font-bold text-gray-900 text-base">Incoming Connection Requests</h3>
+              <h3 className="font-bold text-gray-900 text-base">Friend Requests &amp; Confirmations</h3>
               <button onClick={() => setShowRequestsModal(false)} className="p-1 hover:bg-gray-100 rounded-lg text-gray-400">
                 <X size={16} />
               </button>
             </div>
 
-            {incomingRequests.length === 0 ? (
-              <p className="text-xs text-gray-400 text-center py-6">No pending connection requests.</p>
-            ) : (
-              <div className="divide-y divide-gray-100 max-h-64 overflow-y-auto">
-                {incomingRequests.map(req => (
-                  <div key={req.id} className="py-3 flex justify-between items-center">
-                    <div>
-                      <h5 className="font-bold text-xs text-gray-900">{req.sender_profile?.name || 'Investor Member'}</h5>
-                      <p className="text-[10px] text-gray-400">{req.sender_profile?.email}</p>
+            <div className="space-y-2">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                Incoming Requests ({incomingRequests.length})
+              </h4>
+              {incomingRequests.length === 0 ? (
+                <p className="text-xs text-gray-400 py-2">No incoming friend requests.</p>
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {incomingRequests.map(req => (
+                    <div key={req.id} className="py-2.5 flex justify-between items-center gap-2">
+                      <div className="min-w-0">
+                        <h5 className="font-bold text-xs text-gray-900 truncate">{req.sender_profile?.name || 'Investor Member'}</h5>
+                        <p className="text-[10px] text-gray-400 truncate">{req.sender_profile?.email}</p>
+                      </div>
+                      <div className="flex gap-1.5 shrink-0">
+                        <button
+                          onClick={() => handleRespondRequest(req.id, 'accepted', req.sender_id)}
+                          className="px-3 py-1.5 bg-[#00a884] hover:bg-[#008f72] text-white rounded-xl text-xs font-semibold transition flex items-center gap-1"
+                        >
+                          <UserCheck size={12} /> Accept
+                        </button>
+                        <button
+                          onClick={() => handleRespondRequest(req.id, 'declined', req.sender_id)}
+                          className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold transition flex items-center gap-1"
+                        >
+                          <UserX size={12} />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => handleRespondRequest(req.id, 'accepted', req.sender_id)}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1"
-                      >
-                        <UserCheck size={12} /> Accept
-                      </button>
-                      <button
-                        onClick={() => handleRespondRequest(req.id, 'declined', req.sender_id)}
-                        className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition flex items-center gap-1"
-                      >
-                        <UserX size={12} />
-                      </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2 border-t border-gray-100 pt-3">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                Sent Requests — Awaiting Confirmation ({outgoingRequests.length})
+              </h4>
+              {outgoingRequests.length === 0 ? (
+                <p className="text-xs text-gray-400 py-2">No outgoing requests pending.</p>
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {outgoingRequests.map(req => (
+                    <div key={req.id} className="py-2.5 flex justify-between items-center gap-2">
+                      <div className="min-w-0">
+                        <h5 className="font-bold text-xs text-gray-900 truncate">{req.receiver_profile?.name || 'Investor Member'}</h5>
+                        <p className="text-[10px] text-gray-400 truncate">{req.receiver_profile?.email}</p>
+                      </div>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                        Pending
+                      </span>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

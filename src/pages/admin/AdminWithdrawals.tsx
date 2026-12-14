@@ -4,6 +4,7 @@ import { useAuthStore } from '../../store/authStore';
 import { toast } from 'sonner';
 import { CheckCircle, XCircle } from 'lucide-react';
 import { notifyUser } from '../../lib/notify';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface Withdrawal {
   id: string;
@@ -129,73 +130,84 @@ export default function AdminWithdrawals() {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
   };
 
-  if (loading) return <div>Loading withdrawals...</div>;
+  if (loading) return (
+    <div className="space-y-4">
+      <div className="h-28 rounded-3xl bg-emerald-900/10 animate-pulse" />
+      <div className="h-64 rounded-2xl bg-gray-100 animate-pulse" />
+    </div>
+  );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-        <h1 className="text-2xl md:text-3xl font-bold">Withdrawals</h1>
-        <div className="flex gap-2 flex-wrap">
-          {['all', 'pending', 'approved', 'rejected'].map((s) => (
-            <button
-              key={s}
-              onClick={() => setFilter(s)}
-              className={`px-4 py-2 rounded-xl text-sm font-medium ${filter === s ? 'bg-brand text-white' : 'bg-gray-100'}`}
-            >
-              {s.charAt(0).toUpperCase() + s.slice(1)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <AdminPageHeader
+        eyebrow="Treasury & Payouts"
+        title="Withdrawals"
+        subtitle="Review, approve, or reject member withdrawal requests."
+        actions={
+          <div className="flex gap-1.5 flex-wrap bg-white/10 p-1 rounded-xl backdrop-blur-sm">
+            {['all', 'pending', 'approved', 'rejected'].map((s) => (
+              <button
+                key={s}
+                onClick={() => setFilter(s)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition capitalize ${filter === s ? 'bg-white text-emerald-900 shadow-sm' : 'text-emerald-100 hover:bg-white/10'}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
-      <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50">
+            <thead className="bg-gray-50/80 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="text-left p-4">Name</th>
-                <th className="text-left p-4">Email</th>
-                <th className="text-left p-4">Amount</th>
-                <th className="text-left p-4">Address</th>
-                <th className="text-left p-4">Status</th>
-                <th className="text-left p-4">Date</th>
-                <th className="text-left p-4">Actions</th>
+                <th className="text-left p-4 font-semibold">Name</th>
+                <th className="text-left p-4 font-semibold">Email</th>
+                <th className="text-left p-4 font-semibold">Amount</th>
+                <th className="text-left p-4 font-semibold">Address</th>
+                <th className="text-left p-4 font-semibold">Status</th>
+                <th className="text-left p-4 font-semibold">Date</th>
+                <th className="text-right p-4 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-gray-100">
               {withdrawals.map((w) => (
-                <tr key={w.id} className="border-t">
-                  <td className="p-4">{w.profiles?.name || 'N/A'}</td>
-                  <td className="p-4">{w.profiles?.email || 'N/A'}</td>
-                  <td className="p-4">{formatCurrency(w.amount)}</td>
-                  <td className="p-4 max-w-xs truncate">{w.address}</td>
+                <tr key={w.id} className="hover:bg-emerald-50/30 transition">
+                  <td className="p-4 font-semibold text-gray-900">{w.profiles?.name || 'N/A'}</td>
+                  <td className="p-4 text-gray-500">{w.profiles?.email || 'N/A'}</td>
+                  <td className="p-4 font-bold text-gray-900 tabular-nums">{formatCurrency(w.amount)}</td>
+                  <td className="p-4 max-w-xs truncate font-mono text-xs text-gray-600">{w.address}</td>
                   <td className="p-4">
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                      w.status === 'approved' ? 'bg-green-100 text-green-700' :
-                      w.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                      w.status === 'rejected' ? 'bg-red-100 text-red-700' :
-                      'bg-blue-100 text-blue-700'
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${
+                      w.status === 'approved' ? 'bg-emerald-50 text-emerald-700' :
+                      w.status === 'pending' ? 'bg-amber-50 text-amber-700' :
+                      w.status === 'rejected' ? 'bg-red-50 text-red-700' :
+                      'bg-blue-50 text-blue-700'
                     }`}>
                       {w.status}
                     </span>
                   </td>
-                  <td className="p-4">{new Date(w.created_at).toLocaleDateString()}</td>
-                  <td className="p-4 space-x-2">
+                  <td className="p-4 text-gray-500">{new Date(w.created_at).toLocaleDateString()}</td>
+                  <td className="p-4 text-right space-x-2">
                     {w.status === 'pending' && (
                       <>
                         <button
                           onClick={() => updateWithdrawalStatus(w.id, 'approved')}
-                          className="text-green-600 hover:text-green-800 disabled:opacity-40"
+                          className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition disabled:opacity-40"
                           disabled={processingId === w.id}
+                          title="Approve"
                         >
-                          <CheckCircle size={20} />
+                          <CheckCircle size={18} />
                         </button>
                         <button
                           onClick={() => updateWithdrawalStatus(w.id, 'rejected')}
-                          className="text-red-600 hover:text-red-800 disabled:opacity-40"
+                          className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition disabled:opacity-40"
                           disabled={processingId === w.id}
+                          title="Reject"
                         >
-                          <XCircle size={20} />
+                          <XCircle size={18} />
                         </button>
                       </>
                     )}

@@ -182,6 +182,8 @@ export default function Layout() {
       setUnreadNotificationsCount(count || 0);
     };
     fetchUnreadNotifs();
+    const onUpdated = () => { void fetchUnreadNotifs(); };
+    window.addEventListener('rpm_notifications_updated', onUpdated);
 
     const channel = supabase
       .channel(`layout_notifs_${Math.random().toString(36).slice(2)}`)
@@ -193,6 +195,7 @@ export default function Layout() {
       .subscribe();
 
     return () => {
+      window.removeEventListener('rpm_notifications_updated', onUpdated);
       supabase.removeChannel(channel);
     };
   }, [profile?.id]);

@@ -104,22 +104,24 @@ function MarketTicker() {
   const items = [...tickers, ...tickers];
 
   return (
-    <div className="bg-gray-900/95 backdrop-blur-sm border-b border-gray-800/60 py-2 overflow-hidden">
+    <div className="bg-[#004d3b] border-b border-emerald-800/70 py-2 overflow-hidden">
       <div className="flex items-center">
-        <div className="shrink-0 bg-brand text-white text-xs font-bold px-3 py-1 z-10 mr-2">LIVE</div>
+        <div className="shrink-0 bg-emerald-500 text-white text-[10px] font-extrabold tracking-wider px-3 py-1 z-10 mr-3 rounded-r-full shadow-xs">
+          LIVE
+        </div>
         <div className="flex gap-8 animate-marquee whitespace-nowrap">
           {items.map(({ key, label }, i) => {
             const item = data[key];
             const pos  = item.change >= 0;
             return (
               <span key={i} className="inline-flex items-center gap-2">
-                <span className="text-gray-400 text-xs font-medium">{label}</span>
+                <span className="text-emerald-200/80 text-xs font-medium">{label}</span>
                 <span className="text-white font-semibold text-sm tabular-nums">{fmt(item.price)}</span>
-                <span className={`text-xs font-medium inline-flex items-center gap-0.5 ${pos ? 'text-emerald-400' : 'text-red-400'}`}>
+                <span className={`text-xs font-semibold inline-flex items-center gap-0.5 ${pos ? 'text-emerald-300' : 'text-rose-300'}`}>
                   {pos ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
                   {fmtChg(item.change)}
                 </span>
-                <span className="text-gray-700">•</span>
+                <span className="text-emerald-700">•</span>
               </span>
             );
           })}
@@ -127,8 +129,8 @@ function MarketTicker() {
         <button
           onClick={refreshData}
           disabled={isRefreshing}
-          className="shrink-0 ml-3 text-gray-500 hover:text-white transition disabled:opacity-40"
-          title="Refresh"
+          className="shrink-0 ml-3 mr-2 text-emerald-200 hover:text-white transition disabled:opacity-40"
+          title="Refresh market prices"
         >
           <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} />
         </button>
@@ -144,9 +146,9 @@ function AnimatedStat({ value, suffix, label }: { value: number; suffix: string;
   const visible = useIntersection(ref as React.RefObject<Element>, '-50px');
   const count   = useCountUp(value, visible);
   return (
-    <div ref={ref} className="text-center">
-      <p className="text-3xl font-bold text-gray-900 tabular-nums">{count.toLocaleString()}{suffix}</p>
-      <p className="text-sm text-gray-500 mt-1">{label}</p>
+    <div ref={ref} className="text-center bg-white rounded-2xl border border-emerald-100 p-4 sm:p-5 shadow-xs">
+      <p className="text-2xl sm:text-3xl font-extrabold text-[#00674F] tabular-nums">{count.toLocaleString()}{suffix}</p>
+      <p className="text-xs sm:text-sm text-gray-500 font-medium mt-1">{label}</p>
     </div>
   );
 }
@@ -183,33 +185,35 @@ const faqs = [
 ];
 
 function FAQSection() {
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(0);
   return (
-    <section id="faq" className="py-20">
+    <section id="faq" className="py-16 sm:py-20 bg-white">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-12">
-          <span className="text-brand font-semibold tracking-[0.2em] text-sm uppercase">FAQ</span>
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mt-2">Common questions</h2>
+        <div className="text-center mb-10 sm:mb-12">
+          <span className="inline-block text-[#00674F] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full font-bold tracking-widest text-[11px] uppercase">
+            FAQ
+          </span>
+          <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mt-3">Common questions</h2>
         </div>
         <div className="space-y-3">
           {faqs.map((faq, i) => (
-            <FadeIn key={i} delay={i * 60}>
-              <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+            <FadeIn key={i} delay={i * 50}>
+              <div className={`bg-white border rounded-2xl overflow-hidden transition ${open === i ? 'border-emerald-300 shadow-sm' : 'border-gray-200 hover:border-emerald-200'}`}>
                 <button
                   onClick={() => setOpen(open === i ? null : i)}
-                  className="w-full flex justify-between items-center px-6 py-4 text-left"
+                  className="w-full flex justify-between items-center px-5 sm:px-6 py-4 text-left gap-3"
                 >
-                  <span className="font-semibold text-gray-900 text-sm">{faq.q}</span>
+                  <span className="font-semibold text-gray-900 text-sm sm:text-base">{faq.q}</span>
                   <ChevronDown
                     size={18}
-                    className={`text-gray-400 shrink-0 transition-transform duration-300 ${open === i ? 'rotate-180' : ''}`}
+                    className={`text-emerald-600 shrink-0 transition-transform duration-300 ${open === i ? 'rotate-180' : ''}`}
                   />
                 </button>
                 <div
                   className="overflow-hidden transition-all duration-300"
-                  style={{ maxHeight: open === i ? '200px' : '0px' }}
+                  style={{ maxHeight: open === i ? '220px' : '0px' }}
                 >
-                  <p className="px-6 pb-4 text-sm text-gray-600 leading-relaxed">{faq.a}</p>
+                  <p className="px-5 sm:px-6 pb-4 text-sm text-gray-600 leading-relaxed">{faq.a}</p>
                 </div>
               </div>
             </FadeIn>
@@ -261,59 +265,50 @@ const testimonials = [
   { name: 'Carlos M.', location: 'Toronto, Canada', text: "Bought fractional property shares and locked savings in staking. Both are performing well. The dashboard shows everything at a glance — it's incredibly well designed.", stars: 5 },
 ];
 
-// Products data
 const products = [
   {
     id: 'properties',
-    icon: <Home size={28} />,
+    icon: <Home size={26} />,
     label: 'Properties',
     tagline: 'Own a piece of real estate',
     desc: 'Browse curated property listings, invest in fractional shares, and earn regular rental income distributions — all without the hassle of direct ownership.',
     stats: [{ v: '£2.4M+', l: 'Property value' }, { v: '9–14%', l: 'Annual yield' }, { v: '48h', l: 'Settlement' }],
     color: 'from-amber-500 to-orange-500',
-    bg: 'bg-amber-50',
-    border: 'border-amber-200',
+    border: 'border-amber-200/80 hover:border-amber-300',
     text: 'text-amber-700',
-    cta: '#products',
   },
   {
     id: 'staking',
-    icon: <Layers size={28} />,
+    icon: <Layers size={26} />,
     label: 'Locked Savings',
     tagline: 'Lock funds, earn more',
     desc: 'Commit capital for a fixed term (7–365 days) and earn superior fixed APY — higher than standard plans. Principal is guaranteed back at maturity.',
     stats: [{ v: 'Up to 18%', l: 'APY' }, { v: '7–365d', l: 'Lock terms' }, { v: '100%', l: 'Principal back' }],
     color: 'from-indigo-500 to-purple-600',
-    bg: 'bg-indigo-50',
-    border: 'border-indigo-200',
+    border: 'border-indigo-200/80 hover:border-indigo-300',
     text: 'text-indigo-700',
-    cta: '#products',
   },
   {
     id: 'p2p',
-    icon: <ArrowLeftRight size={28} />,
+    icon: <ArrowLeftRight size={26} />,
     label: 'P2P Trading',
     tagline: 'Trade USDT peer-to-peer',
     desc: 'Post buy/sell offers at your rate, get matched instantly, and trade safely with escrow protection. No exchange fees, no slippage.',
     stats: [{ v: '0%', l: 'Exchange fee' }, { v: 'Escrow', l: 'Protected' }, { v: '< 5min', l: 'Avg. match' }],
-    color: 'from-teal-500 to-brand',
-    bg: 'bg-teal-50',
-    border: 'border-teal-200',
+    color: 'from-teal-500 to-emerald-600',
+    border: 'border-teal-200/80 hover:border-teal-300',
     text: 'text-teal-700',
-    cta: '#products',
   },
   {
     id: 'invest',
-    icon: <TrendingUp size={28} />,
+    icon: <TrendingUp size={26} />,
     label: 'Investment Plans',
     tagline: 'Daily compounding returns',
     desc: 'Pick a managed investment plan from Starter to Premium and earn daily ROI payouts with 100% principal protection and transparent fee structures.',
     stats: [{ v: '3–8%', l: 'Daily return' }, { v: '30–90d', l: 'Durations' }, { v: '100%', l: 'Principal secured' }],
-    color: 'from-brand to-emerald-400',
-    bg: 'bg-emerald-50',
-    border: 'border-emerald-200',
+    color: 'from-[#00674F] to-emerald-500',
+    border: 'border-emerald-200/80 hover:border-emerald-300',
     text: 'text-emerald-700',
-    cta: '#plans',
   },
 ];
 
@@ -331,47 +326,46 @@ export default function Landing() {
     <div className="min-h-screen bg-white overflow-x-hidden w-full">
       {/* ── Nav ── */}
       <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        navScrolled ? 'bg-white/95 backdrop-blur-md shadow-md border-b border-gray-200/60' : 'bg-white border-b border-gray-200/70'
+        navScrolled ? 'bg-white/95 backdrop-blur-md shadow-sm border-b border-emerald-100' : 'bg-white/95 backdrop-blur-sm border-b border-gray-200/70'
       }`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             {/* Logo */}
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 bg-brand rounded-lg flex items-center justify-center shadow-sm">
-                <span className="text-white font-bold text-lg tracking-tight">R</span>
+            <Link to="/" className="flex items-center gap-2.5">
+              <div className="w-9 h-9 bg-gradient-to-br from-[#00674F] to-emerald-600 rounded-xl flex items-center justify-center shadow-sm">
+                <span className="text-white font-extrabold text-lg tracking-tight">R</span>
               </div>
-              <span className="text-xl font-bold text-gray-900 tracking-tight">RPM</span>
-              <span className="hidden lg:inline-block text-[10px] font-semibold text-gray-400 uppercase tracking-wider bg-gray-100 px-2 py-0.5 rounded">
-                Invest
+              <span className="text-xl font-extrabold text-gray-900 tracking-tight">RPM</span>
+              <span className="hidden lg:inline-block text-[10px] font-bold text-emerald-800 uppercase tracking-wider bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                Wealth
               </span>
-            </div>
+            </Link>
 
             {/* Desktop links */}
             <div className="hidden md:flex items-center gap-6 text-sm font-medium text-gray-600">
-              <a href="#markets"      className="hover:text-brand transition">Markets</a>
-              <a href="#products"     className="hover:text-brand transition">Products</a>
-              <a href="#plans"        className="hover:text-brand transition">Plans</a>
-              <a href="#how-it-works" className="hover:text-brand transition">How It Works</a>
-              <a href="#faq"          className="hover:text-brand transition">FAQ</a>
-              <Link to="/app/chat?tab=support" className="flex items-center gap-1.5 text-emerald-700 hover:text-emerald-800 font-bold transition bg-emerald-50/90 hover:bg-emerald-100 px-3 py-1 rounded-full border border-emerald-200/80 shadow-xs" title="24/7 Live Support Concierge">
+              <a href="#markets"      className="hover:text-[#00674F] transition">Markets</a>
+              <a href="#products"     className="hover:text-[#00674F] transition">Products</a>
+              <a href="#plans"        className="hover:text-[#00674F] transition">Plans</a>
+              <a href="#how-it-works" className="hover:text-[#00674F] transition">How It Works</a>
+              <a href="#faq"          className="hover:text-[#00674F] transition">FAQ</a>
+              <Link to="/app/chat?tab=support" className="flex items-center gap-1.5 text-emerald-700 hover:text-emerald-800 font-bold transition bg-emerald-50 hover:bg-emerald-100 px-3 py-1 rounded-full border border-emerald-200/80 shadow-xs" title="24/7 Live Support Concierge">
                 <MessageSquare size={14} className="text-emerald-600" /> Support Desk
               </Link>
             </div>
 
-            <div className="flex items-center gap-3">
-              <Link to="/app/chat?tab=support" className="md:hidden p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="24/7 Live Support Desk">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <Link to="/app/chat?tab=support" className="md:hidden p-2 text-emerald-700 hover:bg-emerald-50 rounded-lg transition" title="24/7 Live Support Desk">
                 <MessageSquare size={20} />
               </Link>
               <SiteTranslator />
-              <Link to="/login" className="hidden sm:inline-block text-sm font-medium text-gray-700 hover:text-brand transition px-3 py-1.5">
+              <Link to="/login" className="hidden sm:inline-block text-sm font-semibold text-gray-700 hover:text-[#00674F] transition px-3 py-1.5">
                 Log In
               </Link>
-              <Link to="/signup" className="bg-brand hover:bg-brand-dark text-white px-5 py-2 rounded-lg text-sm font-semibold shadow-sm hover:shadow-md transition">
+              <Link to="/signup" className="bg-gradient-to-r from-[#00674F] to-emerald-600 hover:opacity-95 text-white px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition">
                 Open Account
               </Link>
-              {/* Hamburger */}
               <button
-                className="md:hidden p-2 text-gray-600 hover:text-brand transition"
+                className="md:hidden p-2 text-gray-600 hover:text-[#00674F] transition"
                 onClick={() => setMobileOpen(v => !v)}
                 aria-label="Toggle menu"
               >
@@ -385,13 +379,13 @@ export default function Landing() {
         <div className={`md:hidden overflow-hidden transition-all duration-300 bg-white border-t border-gray-100 ${mobileOpen ? 'max-h-96' : 'max-h-0'}`}>
           <div className="px-5 py-4 space-y-3 text-sm font-medium text-gray-700">
             {[['#markets','Markets'],['#products','Products'],['#plans','Plans'],['#how-it-works','How It Works'],['#faq','FAQ']].map(([href, label]) => (
-              <a key={href} href={href} onClick={() => setMobileOpen(false)} className="block py-1 hover:text-brand transition">{label}</a>
+              <a key={href} href={href} onClick={() => setMobileOpen(false)} className="block py-1 hover:text-[#00674F] transition">{label}</a>
             ))}
             <Link to="/app/chat?tab=support" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 py-2 text-emerald-700 font-bold bg-emerald-50 px-3 rounded-xl border border-emerald-200/70">
               <MessageSquare size={16} /> 24/7 Live Support Desk
             </Link>
-            <Link to="/login"  onClick={() => setMobileOpen(false)} className="block py-1 hover:text-brand transition">Log In</Link>
-            <Link to="/signup" onClick={() => setMobileOpen(false)} className="block mt-2 bg-brand text-white text-center py-2.5 rounded-lg font-semibold">Open Account</Link>
+            <Link to="/login"  onClick={() => setMobileOpen(false)} className="block py-1 hover:text-[#00674F] transition">Log In</Link>
+            <Link to="/signup" onClick={() => setMobileOpen(false)} className="block mt-2 bg-[#00674F] text-white text-center py-2.5 rounded-xl font-bold">Open Account</Link>
           </div>
         </div>
       </nav>
@@ -402,30 +396,30 @@ export default function Landing() {
       </div>
 
       {/* ── Hero ── */}
-      <section className="relative pt-14 pb-20 lg:pt-20 lg:pb-28 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-gray-50/90 via-white to-gray-50/40 -z-10" />
-        <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-brand/5 rounded-full blur-[120px] -z-10" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-emerald-100/30 rounded-full blur-[100px] -z-10" />
+      <section className="relative pt-12 pb-16 sm:pt-16 sm:pb-20 lg:pt-20 lg:pb-24 overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-b from-emerald-50/70 via-white to-white -z-10" />
+        <div className="absolute top-0 right-0 w-[560px] h-[560px] bg-emerald-200/25 rounded-full blur-[120px] -z-10" />
+        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-teal-100/35 rounded-full blur-[100px] -z-10" />
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+          <div className="grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
             {/* Left */}
             <div>
-              <div className="inline-flex items-center gap-2.5 bg-white/90 backdrop-blur-sm border border-gray-200/80 px-4 py-1.5 rounded-full text-sm mb-6 shadow-sm">
-                <div className="w-2 h-2 bg-brand rounded-full animate-pulse" />
-                <span className="text-gray-700 font-medium text-sm">Trusted by 12,847+ investors</span>
-                <span className="text-gray-300">•</span>
-                <span className="text-gray-500 text-xs">A+ Rated</span>
+              <div className="inline-flex items-center gap-2.5 bg-white border border-emerald-200/80 px-4 py-1.5 rounded-full text-sm mb-6 shadow-xs">
+                <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
+                <span className="text-gray-800 font-semibold text-xs sm:text-sm">Trusted by 12,847+ investors</span>
+                <span className="text-emerald-300">•</span>
+                <span className="text-emerald-700 font-bold text-xs">A+ Rated</span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.1] mb-5 text-gray-900">
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08] mb-5 text-gray-900">
                 Properties. Savings.{' '}
-                <span className="bg-gradient-to-r from-brand to-emerald-400 text-transparent bg-clip-text">
+                <span className="bg-gradient-to-r from-[#00674F] via-emerald-600 to-teal-500 text-transparent bg-clip-text">
                   P2P. Invest.
                 </span>
               </h1>
 
-              <p className="text-lg text-gray-600 mb-8 max-w-lg leading-relaxed">
+              <p className="text-base sm:text-lg text-gray-600 mb-7 max-w-lg leading-relaxed">
                 One platform for real-estate fractional ownership, locked savings with fixed APY, peer-to-peer USDT trading, and managed investment plans — all with daily returns and zero hidden fees.
               </p>
 
@@ -435,7 +429,7 @@ export default function Landing() {
                   { icon: <Home size={13} />, label: 'Properties', color: 'bg-amber-50 text-amber-700 border-amber-200' },
                   { icon: <Layers size={13} />, label: 'Staking', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
                   { icon: <ArrowLeftRight size={13} />, label: 'P2P', color: 'bg-teal-50 text-teal-700 border-teal-200' },
-                  { icon: <TrendingUp size={13} />, label: 'Invest', color: 'bg-emerald-50 text-brand border-emerald-200' },
+                  { icon: <TrendingUp size={13} />, label: 'Invest', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
                 ].map(({ icon, label, color }) => (
                   <span key={label} className={`inline-flex items-center gap-1.5 border px-3 py-1 rounded-full text-xs font-semibold ${color}`}>
                     {icon}{label}
@@ -443,79 +437,90 @@ export default function Landing() {
                 ))}
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-4">
-                <Link to="/signup" className="px-8 py-3.5 bg-brand hover:bg-brand-dark text-white font-semibold rounded-xl text-base shadow-md hover:shadow-lg transition flex items-center justify-center gap-2">
+              <div className="flex flex-col sm:flex-row gap-3.5">
+                <Link to="/signup" className="px-7 py-3.5 bg-gradient-to-r from-[#00674F] to-emerald-600 hover:opacity-95 text-white font-bold rounded-xl text-sm sm:text-base shadow-md shadow-emerald-900/10 transition flex items-center justify-center gap-2">
                   Open Your Account <ArrowRight size={18} />
                 </Link>
-                <a href="#products" className="px-8 py-3.5 bg-white border border-gray-300 hover:border-brand text-gray-700 hover:text-brand font-medium rounded-xl text-base transition flex items-center justify-center gap-2">
+                <a href="#products" className="px-7 py-3.5 bg-white border border-gray-200 hover:border-emerald-300 text-gray-700 hover:text-[#00674F] font-semibold rounded-xl text-sm sm:text-base transition flex items-center justify-center gap-2 shadow-xs">
                   Explore Products
                 </a>
               </div>
 
-              <div className="mt-8 flex flex-wrap items-center gap-6 text-sm text-gray-500">
-                <div className="flex items-center gap-2"><Lock    size={15} className="text-brand" /><span>256‑bit SSL</span></div>
-                <div className="flex items-center gap-2"><Shield  size={15} className="text-brand" /><span>FDIC Insured</span></div>
-                <div className="flex items-center gap-2"><Clock   size={15} className="text-brand" /><span>24/7 Support</span></div>
+              <div className="mt-8 flex flex-wrap items-center gap-6 text-xs sm:text-sm text-gray-500 font-medium">
+                <div className="flex items-center gap-2"><Lock size={15} className="text-emerald-600" /><span>256‑bit SSL</span></div>
+                <div className="flex items-center gap-2"><Shield size={15} className="text-emerald-600" /><span>FDIC Insured</span></div>
+                <div className="flex items-center gap-2"><Clock size={15} className="text-emerald-600" /><span>24/7 Support</span></div>
               </div>
             </div>
 
-            {/* Right – multi-product snapshot card */}
+            {/* Right – Executive Emerald Portfolio Snapshot */}
             <div className="relative" style={{ animation: 'float 4s ease-in-out infinite' }}>
-              <div className="bg-white rounded-2xl shadow-xl border border-gray-100/80 p-6 lg:p-8">
-                <div className="flex items-center justify-between mb-5">
-                  <div className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                    <PieChart size={18} className="text-brand" />
-                    <span>Portfolio Snapshot</span>
-                  </div>
-                  <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider bg-gray-100 px-2.5 py-0.5 rounded">Estimated</span>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center border-b border-gray-100 pb-3">
-                    <span className="text-gray-500 text-sm">Total Portfolio</span>
-                    <span className="text-2xl font-bold text-gray-900">$184,290</span>
-                  </div>
-                  {[
-                    { label: 'Properties',  val: '$68,400',  pct: 37, color: 'bg-amber-500',  icon: <Home size={12} /> },
-                    { label: 'Staking',     val: '$52,100',  pct: 28, color: 'bg-indigo-500', icon: <Layers size={12} /> },
-                    { label: 'P2P Trades',  val: '$31,890',  pct: 17, color: 'bg-teal-500',   icon: <ArrowLeftRight size={12} /> },
-                    { label: 'Investments', val: '$31,900',  pct: 18, color: 'bg-brand',       icon: <TrendingUp size={12} /> },
-                  ].map(({ label, val, pct, color, icon }) => (
-                    <div key={label}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs text-gray-500 flex items-center gap-1">{icon} {label}</span>
-                        <span className="text-xs font-semibold text-gray-800">{val}</span>
-                      </div>
-                      <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                        <div className={`h-full ${color} rounded-full`} style={{ width: `${pct}%` }} />
-                      </div>
+              <div className="bg-white rounded-3xl shadow-xl border border-emerald-100 overflow-hidden">
+                <div className="bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 p-6 text-white">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-100">
+                      <PieChart size={16} />
+                      <span>Portfolio Snapshot</span>
                     </div>
-                  ))}
+                    <span className="text-[10px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-0.5 rounded-full backdrop-blur-sm">
+                      Estimated
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div>
+                      <p className="text-xs text-emerald-100/80">Total Portfolio Value</p>
+                      <p className="text-3xl sm:text-4xl font-extrabold tracking-tight mt-0.5">$184,290</p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-400/20 text-emerald-100 text-xs font-bold border border-emerald-300/30">
+                      <ArrowUp size={12} /> +14.8% YTD
+                    </span>
+                  </div>
                 </div>
 
-                {/* Sparkline */}
-                <div className="mt-4 h-12 flex items-end gap-1">
-                  {[40, 55, 48, 62, 58, 72, 67, 80, 74, 88, 82, 95].map((h, i) => (
-                    <div key={i} className="flex-1 bg-brand/20 rounded-sm" style={{ height: `${h}%` }} />
-                  ))}
-                </div>
+                <div className="p-6 space-y-4">
+                  <div className="space-y-3">
+                    {[
+                      { label: 'Properties',  val: '$68,400',  pct: 37, color: 'bg-amber-500',   icon: <Home size={12} /> },
+                      { label: 'Staking',     val: '$52,100',  pct: 28, color: 'bg-indigo-500',  icon: <Layers size={12} /> },
+                      { label: 'P2P Trades',  val: '$31,890',  pct: 17, color: 'bg-teal-500',    icon: <ArrowLeftRight size={12} /> },
+                      { label: 'Investments', val: '$31,900',  pct: 18, color: 'bg-emerald-600', icon: <TrendingUp size={12} /> },
+                    ].map(({ label, val, pct, color, icon }) => (
+                      <div key={label}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs text-gray-500 font-medium flex items-center gap-1.5">{icon} {label}</span>
+                          <span className="text-xs font-bold text-gray-900 tabular-nums">{val}</span>
+                        </div>
+                        <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                          <div className={`h-full ${color} rounded-full`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
 
-                <div className="mt-5 pt-4 border-t border-gray-100">
-                  <Link to="/signup" className="block w-full text-center bg-gray-900 hover:bg-gray-800 text-white font-medium py-2.5 rounded-lg text-sm transition">
-                    View Your Portfolio
-                  </Link>
+                  {/* Sparkline */}
+                  <div className="pt-2 h-12 flex items-end gap-1.5">
+                    {[40, 55, 48, 62, 58, 72, 67, 80, 74, 88, 82, 95].map((h, i) => (
+                      <div key={i} className="flex-1 bg-emerald-500/20 hover:bg-emerald-500/40 transition rounded-sm" style={{ height: `${h}%` }} />
+                    ))}
+                  </div>
+
+                  <div className="pt-3 border-t border-gray-100">
+                    <Link to="/signup" className="block w-full text-center bg-gradient-to-r from-[#00674F] to-emerald-600 hover:opacity-95 text-white font-bold py-3 rounded-xl text-sm transition shadow-sm">
+                      View Your Portfolio
+                    </Link>
+                  </div>
                 </div>
               </div>
 
               {/* Floating badge */}
-              <div className="absolute -bottom-3 -right-3 bg-white rounded-xl shadow-lg border border-gray-100/80 px-4 py-2.5 flex items-center gap-3">
+              <div className="absolute -bottom-3 -right-2 sm:-right-3 bg-white rounded-2xl shadow-lg border border-emerald-100 px-4 py-2.5 flex items-center gap-3">
                 <div className="flex -space-x-2">
-                  {[['JD','brand/10','brand'],['MK','amber-100','amber-700'],['TR','indigo-100','indigo-700']].map(([init, bg, txt]) => (
-                    <div key={init} className={`w-7 h-7 rounded-full bg-${bg} border-2 border-white flex items-center justify-center text-[10px] font-bold text-${txt}`}>{init}</div>
-                  ))}
+                  <div className="w-7 h-7 rounded-full bg-emerald-100 border-2 border-white flex items-center justify-center text-[10px] font-bold text-emerald-800">JD</div>
+                  <div className="w-7 h-7 rounded-full bg-amber-100 border-2 border-white flex items-center justify-center text-[10px] font-bold text-amber-700">MK</div>
+                  <div className="w-7 h-7 rounded-full bg-indigo-100 border-2 border-white flex items-center justify-center text-[10px] font-bold text-indigo-700">TR</div>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-gray-700">1,247 joined</p>
+                  <p className="text-xs font-bold text-gray-800">1,247 joined</p>
                   <p className="text-[10px] text-gray-400">this week</p>
                 </div>
               </div>
@@ -523,7 +528,7 @@ export default function Landing() {
           </div>
 
           {/* Stats */}
-          <div className="mt-16 pt-8 border-t border-gray-200/60 grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div className="mt-14 pt-6 grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
             <AnimatedStat value={12847}  suffix="+" label="Active Investors" />
             <AnimatedStat value={10}     suffix="M+" label="Total Invested ($)" />
             <AnimatedStat value={98}     suffix=".7%" label="Satisfaction Rate" />
@@ -533,21 +538,23 @@ export default function Landing() {
       </section>
 
       {/* ── Our Products ── */}
-      <section id="products" className="py-20 bg-gray-50/60">
+      <section id="products" className="py-16 sm:py-20 bg-emerald-50/35">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <FadeIn className="text-center mb-14">
-            <span className="text-brand font-semibold tracking-[0.2em] text-sm uppercase">Our Products</span>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mt-2">Four ways to grow your wealth</h2>
-            <p className="text-gray-600 mt-3 max-w-2xl mx-auto">
+          <FadeIn className="text-center mb-12">
+            <span className="inline-block text-[#00674F] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full font-bold tracking-widest text-[11px] uppercase">
+              Our Products
+            </span>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mt-3">Four ways to grow your wealth</h2>
+            <p className="text-gray-600 mt-3 max-w-2xl mx-auto text-sm sm:text-base">
               Properties, Staking, P2P trading, and managed Investments — each designed for a different risk profile and time horizon.
             </p>
           </FadeIn>
-          <div className="grid md:grid-cols-2 gap-8">
+          <div className="grid md:grid-cols-2 gap-6 sm:gap-8">
             {products.map((p, i) => (
-              <FadeIn key={p.id} delay={i * 80}>
-                <div className={`bg-white rounded-2xl border ${p.border} shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-8 h-full flex flex-col`}>
+              <FadeIn key={p.id} delay={i * 70}>
+                <div className={`bg-white rounded-3xl border ${p.border} shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-6 sm:p-8 h-full flex flex-col`}>
                   <div className="flex items-start gap-4 mb-4">
-                    <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${p.color} flex items-center justify-center text-white shadow-lg shadow-${p.color.split(' ')[0].replace('from-','')}/30 shrink-0`}>
+                    <div className={`w-13 h-13 rounded-2xl bg-gradient-to-br ${p.color} flex items-center justify-center text-white shadow-md shrink-0`}>
                       {p.icon}
                     </div>
                     <div>
@@ -556,15 +563,15 @@ export default function Landing() {
                     </div>
                   </div>
                   <p className="text-gray-600 text-sm leading-relaxed mb-6 flex-1">{p.desc}</p>
-                  <div className="grid grid-cols-3 gap-4 mb-6 pt-4 border-t border-gray-100">
+                  <div className="grid grid-cols-3 gap-3 mb-6 pt-4 border-t border-gray-100">
                     {p.stats.map(({ v, l }) => (
-                      <div key={l} className="text-center">
-                        <p className={`text-lg font-bold ${p.text}`}>{v}</p>
-                        <p className="text-[11px] text-gray-400 mt-0.5">{l}</p>
+                      <div key={l} className="text-center bg-gray-50/70 rounded-xl py-2.5 px-2">
+                        <p className={`text-base sm:text-lg font-extrabold ${p.text}`}>{v}</p>
+                        <p className="text-[11px] text-gray-500 mt-0.5">{l}</p>
                       </div>
                     ))}
                   </div>
-                  <Link to="/signup" className={`block text-center py-3 rounded-xl font-semibold text-sm transition bg-gradient-to-r ${p.color} text-white hover:opacity-90 shadow-sm`}>
+                  <Link to="/signup" className={`block text-center py-3 rounded-xl font-bold text-sm transition bg-gradient-to-r ${p.color} text-white hover:opacity-95 shadow-sm`}>
                     Get Started <ArrowRight size={14} className="inline ml-1" />
                   </Link>
                 </div>
@@ -575,26 +582,28 @@ export default function Landing() {
       </section>
 
       {/* ── Features ── */}
-      <section id="features" className="py-20">
+      <section id="features" className="py-16 sm:py-20 bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <FadeIn className="text-center mb-14">
-            <span className="text-brand font-semibold tracking-[0.2em] text-sm uppercase">Why RPM</span>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mt-2">Built for every investor</h2>
-            <p className="text-gray-600 mt-3 max-w-2xl mx-auto">Security, transparency, and performance across all four asset verticals — in one platform.</p>
+          <FadeIn className="text-center mb-12">
+            <span className="inline-block text-[#00674F] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full font-bold tracking-widest text-[11px] uppercase">
+              Why RPM
+            </span>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mt-3">Built for every investor</h2>
+            <p className="text-gray-600 mt-3 max-w-2xl mx-auto text-sm sm:text-base">Security, transparency, and performance across all four asset verticals — in one platform.</p>
           </FadeIn>
-          <div className="grid md:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-3 gap-6 sm:gap-8">
             {[
-              { icon: <Home size={24} />, title: 'Real Estate Access',    desc: 'Fractional property ownership from as little as $500. Earn rental income without the burden of landlord responsibilities.' },
-              { icon: <Shield size={24} />,  title: 'Capital Protection',    desc: 'Your principal is secured with audited strategies. Staking guarantees full principal return at maturity.' },
-              { icon: <MessageSquare size={24} />, title: 'Dedicated Support',     desc: 'Reach our team 24/7 via live chat, email, or phone — real humans who know each product inside out.' },
-              { icon: <Layers size={24} />,  title: 'Flexible Lock Savings',  desc: 'Choose your staking term — from 7 days to 12 months — and earn superior APY on idle funds.' },
-              { icon: <ArrowLeftRight size={24} />, title: 'Safe P2P Trading',     desc: 'Escrow-protected peer-to-peer USDT marketplace. Trade at your rate with zero counterparty risk.' },
-              { icon: <BarChart3 size={24} />, title: 'Real-Time Dashboard',  desc: 'Monitor all four portfolios — properties, staking, P2P, investments — in one unified dashboard.' },
+              { icon: <Home size={22} />, title: 'Real Estate Access',    desc: 'Fractional property ownership from as little as $500. Earn rental income without the burden of landlord responsibilities.' },
+              { icon: <Shield size={22} />,  title: 'Capital Protection',    desc: 'Your principal is secured with audited strategies. Staking guarantees full principal return at maturity.' },
+              { icon: <MessageSquare size={22} />, title: 'Dedicated Support',     desc: 'Reach our team 24/7 via live chat, email, or phone — real humans who know each product inside out.' },
+              { icon: <Layers size={22} />,  title: 'Flexible Lock Savings',  desc: 'Choose your staking term — from 7 days to 12 months — and earn superior APY on idle funds.' },
+              { icon: <ArrowLeftRight size={22} />, title: 'Safe P2P Trading',     desc: 'Escrow-protected peer-to-peer USDT marketplace. Trade at your rate with zero counterparty risk.' },
+              { icon: <BarChart3 size={22} />, title: 'Real-Time Dashboard',  desc: 'Monitor all four portfolios — properties, staking, P2P, investments — in one unified dashboard.' },
             ].map((f, i) => (
-              <FadeIn key={i} delay={i * 80}>
-                <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md hover:-translate-y-1 transition-all duration-300 h-full">
-                  <div className="w-12 h-12 bg-brand/10 rounded-xl flex items-center justify-center text-brand mb-4">{f.icon}</div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">{f.title}</h3>
+              <FadeIn key={i} delay={i * 70}>
+                <div className="bg-white p-7 rounded-2xl shadow-xs border border-gray-200/80 hover:border-emerald-200 hover:shadow-md hover:-translate-y-1 transition-all duration-300 h-full">
+                  <div className="w-12 h-12 bg-emerald-50 border border-emerald-100 rounded-xl flex items-center justify-center text-[#00674F] mb-4">{f.icon}</div>
+                  <h3 className="text-lg font-bold text-gray-900 mb-2">{f.title}</h3>
                   <p className="text-gray-600 text-sm leading-relaxed">{f.desc}</p>
                 </div>
               </FadeIn>
@@ -604,50 +613,52 @@ export default function Landing() {
       </section>
 
       {/* ── Plans ── */}
-      <section id="plans" className="py-20 bg-gray-50/60">
+      <section id="plans" className="py-16 sm:py-20 bg-emerald-50/35">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <FadeIn className="text-center mb-14">
-            <span className="text-brand font-semibold tracking-[0.2em] text-sm uppercase">Investment Plans</span>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mt-2">Choose your growth path</h2>
-            <p className="text-gray-600 mt-3 max-w-2xl mx-auto">All plans include daily payouts and 100% principal protection. Or explore Properties, Staking, and P2P for alternative returns.</p>
+          <FadeIn className="text-center mb-12">
+            <span className="inline-block text-[#00674F] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full font-bold tracking-widest text-[11px] uppercase">
+              Investment Plans
+            </span>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mt-3">Choose your growth path</h2>
+            <p className="text-gray-600 mt-3 max-w-2xl mx-auto text-sm sm:text-base">All plans include daily payouts and 100% principal protection. Or explore Properties, Staking, and P2P for alternative returns.</p>
           </FadeIn>
-          <div className="grid md:grid-cols-3 gap-8 items-stretch mb-10">
+          <div className="grid md:grid-cols-3 gap-6 sm:gap-8 items-stretch mb-10">
             {investmentPlans.map((plan, i) => (
-              <FadeIn key={plan.name} delay={i * 100}>
-                <div className={`relative flex flex-col rounded-2xl border p-8 h-full transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${
+              <FadeIn key={plan.name} delay={i * 90}>
+                <div className={`relative flex flex-col rounded-3xl border p-7 sm:p-8 h-full transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${
                   plan.highlight
-                    ? 'bg-gray-900 border-gray-700 text-white shadow-2xl scale-105'
-                    : 'bg-white border-gray-200 shadow-sm'
+                    ? 'bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 border-emerald-600 text-white shadow-xl shadow-emerald-900/15 md:scale-[1.03]'
+                    : 'bg-white border-gray-200/80 shadow-sm'
                 }`}>
                   {plan.highlight && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-brand text-white text-xs font-bold px-4 py-1 rounded-full shadow">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white text-[#00674F] text-xs font-extrabold px-4 py-1 rounded-full shadow-md border border-emerald-100">
                       Most Popular
                     </div>
                   )}
                   <div className="mb-6">
                     <h3 className={`text-xl font-bold mb-1 ${plan.highlight ? 'text-white' : 'text-gray-900'}`}>{plan.name}</h3>
-                    <div className="flex items-baseline gap-1 mt-3">
-                      <span className={`text-5xl font-extrabold tracking-tight ${plan.highlight ? 'text-emerald-400' : 'text-brand'}`}>{plan.rate}</span>
-                      <span className={`text-sm ${plan.highlight ? 'text-gray-400' : 'text-gray-500'}`}>{plan.period}</span>
+                    <div className="flex items-baseline gap-1.5 mt-3">
+                      <span className={`text-5xl font-extrabold tracking-tight ${plan.highlight ? 'text-emerald-200' : 'text-[#00674F]'}`}>{plan.rate}</span>
+                      <span className={`text-sm font-medium ${plan.highlight ? 'text-emerald-100/80' : 'text-gray-500'}`}>{plan.period}</span>
                     </div>
-                    <p className={`text-sm mt-2 ${plan.highlight ? 'text-gray-400' : 'text-gray-500'}`}>
+                    <p className={`text-sm mt-2 font-medium ${plan.highlight ? 'text-emerald-100/90' : 'text-gray-500'}`}>
                       {plan.min} – {plan.max} · {plan.duration}
                     </p>
                   </div>
                   <ul className="space-y-3 flex-1 mb-8">
                     {plan.features.map(feat => (
-                      <li key={feat} className="flex items-center gap-2 text-sm">
-                        <CheckCircle size={16} className={plan.highlight ? 'text-emerald-400' : 'text-brand'} />
-                        <span className={plan.highlight ? 'text-gray-300' : 'text-gray-600'}>{feat}</span>
+                      <li key={feat} className="flex items-center gap-2.5 text-sm">
+                        <CheckCircle size={16} className={plan.highlight ? 'text-emerald-200 shrink-0' : 'text-emerald-600 shrink-0'} />
+                        <span className={plan.highlight ? 'text-emerald-50' : 'text-gray-600'}>{feat}</span>
                       </li>
                     ))}
                   </ul>
                   <Link
                     to="/signup"
-                    className={`block text-center py-3 rounded-xl font-semibold text-sm transition ${
+                    className={`block text-center py-3 rounded-xl font-bold text-sm transition ${
                       plan.highlight
-                        ? 'bg-brand text-white hover:bg-brand-dark shadow-lg'
-                        : 'bg-gray-100 text-gray-900 hover:bg-brand hover:text-white'
+                        ? 'bg-white text-[#00674F] hover:bg-emerald-50 shadow-md'
+                        : 'bg-emerald-50 text-[#00674F] hover:bg-[#00674F] hover:text-white border border-emerald-200'
                     }`}
                   >
                     Get Started
@@ -661,14 +672,14 @@ export default function Landing() {
           <FadeIn>
             <div className="grid sm:grid-cols-3 gap-4">
               {[
-                { icon: <Home size={18} />, label: 'Properties', sub: 'From $500 · 9–14% annual yield', color: 'text-amber-600 bg-amber-50 border-amber-200' },
-                { icon: <Layers size={18} />, label: 'Locked Savings', sub: 'Up to 18% APY · 7–365 day terms', color: 'text-indigo-600 bg-indigo-50 border-indigo-200' },
-                { icon: <ArrowLeftRight size={18} />, label: 'P2P Marketplace', sub: '0% fee · Escrow protected', color: 'text-teal-600 bg-teal-50 border-teal-200' },
+                { icon: <Home size={18} />, label: 'Properties', sub: 'From $500 · 9–14% annual yield', color: 'text-amber-700 bg-white border-amber-200/80 hover:border-amber-300' },
+                { icon: <Layers size={18} />, label: 'Locked Savings', sub: 'Up to 18% APY · 7–365 day terms', color: 'text-indigo-700 bg-white border-indigo-200/80 hover:border-indigo-300' },
+                { icon: <ArrowLeftRight size={18} />, label: 'P2P Marketplace', sub: '0% fee · Escrow protected', color: 'text-teal-700 bg-white border-teal-200/80 hover:border-teal-300' },
               ].map(({ icon, label, sub, color }) => (
                 <Link key={label} to="/signup" className={`flex items-center gap-3 border rounded-2xl p-5 hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 ${color}`}>
                   <div className="shrink-0">{icon}</div>
                   <div>
-                    <p className="font-semibold text-sm text-gray-900">{label}</p>
+                    <p className="font-bold text-sm text-gray-900">{label}</p>
                     <p className="text-xs text-gray-500">{sub}</p>
                   </div>
                   <ArrowRight size={14} className="ml-auto text-gray-400 shrink-0" />
@@ -680,21 +691,23 @@ export default function Landing() {
       </section>
 
       {/* ── How It Works ── */}
-      <section id="how-it-works" className="py-20">
+      <section id="how-it-works" className="py-16 sm:py-20 bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <FadeIn className="text-center mb-14">
-            <span className="text-brand font-semibold tracking-[0.2em] text-sm uppercase">How It Works</span>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mt-2">Start earning in 3 simple steps</h2>
+          <FadeIn className="text-center mb-12">
+            <span className="inline-block text-[#00674F] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full font-bold tracking-widest text-[11px] uppercase">
+              How It Works
+            </span>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mt-3">Start earning in 3 simple steps</h2>
           </FadeIn>
-          <div className="grid md:grid-cols-3 gap-10 relative mb-16">
-            <div className="hidden md:block absolute top-8 left-1/6 right-1/6 h-0.5 bg-gradient-to-r from-transparent via-brand/30 to-transparent" />
+          <div className="grid md:grid-cols-3 gap-8 sm:gap-10 relative mb-14">
+            <div className="hidden md:block absolute top-8 left-1/6 right-1/6 h-0.5 bg-gradient-to-r from-transparent via-emerald-200 to-transparent" />
             {[
               { step: '1', title: 'Create Account', desc: 'Sign up in minutes with just your email. No KYC delays — start exploring immediately.' },
               { step: '2', title: 'Fund Your Wallet', desc: 'Deposit via bank transfer, wire, or cryptocurrency (USDT TRC20/ERC20).' },
               { step: '3', title: 'Choose Your Product', desc: 'Pick from Properties, Staking, P2P trading, or Investment Plans — or combine all four.' },
             ].map((item, i) => (
-              <FadeIn key={item.step} delay={i * 120} className="text-center">
-                <div className="w-16 h-16 bg-brand rounded-2xl flex items-center justify-center text-2xl font-bold text-white mx-auto mb-4 shadow-lg shadow-brand/30">
+              <FadeIn key={item.step} delay={i * 100} className="text-center">
+                <div className="w-15 h-15 bg-gradient-to-br from-[#00674F] to-emerald-600 rounded-2xl flex items-center justify-center text-2xl font-extrabold text-white mx-auto mb-4 shadow-lg shadow-emerald-900/15">
                   {item.step}
                 </div>
                 <h3 className="text-xl font-bold text-gray-900 mb-2">{item.title}</h3>
@@ -703,13 +716,12 @@ export default function Landing() {
             ))}
           </div>
 
-          {/* Product how-it-works grid */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
-              { icon: <Home size={20} />, label: 'Properties', steps: ['Browse listings', 'Buy fractional shares', 'Earn rental income'], color: 'border-amber-200 bg-amber-50', text: 'text-amber-700' },
-              { icon: <Layers size={20} />, label: 'Staking',    steps: ['Choose lock term', 'Deposit funds', 'Receive fixed APY daily'], color: 'border-indigo-200 bg-indigo-50', text: 'text-indigo-700' },
-              { icon: <ArrowLeftRight size={20} />, label: 'P2P',       steps: ['Post buy/sell offer', 'Get matched', 'Escrow releases funds'], color: 'border-teal-200 bg-teal-50', text: 'text-teal-700' },
-              { icon: <TrendingUp size={20} />, label: 'Invest',     steps: ['Pick a plan', 'Funds go to work', 'Withdraw daily returns'], color: 'border-emerald-200 bg-emerald-50', text: 'text-brand' },
+              { icon: <Home size={20} />, label: 'Properties', steps: ['Browse listings', 'Buy fractional shares', 'Earn rental income'], color: 'border-amber-200 bg-amber-50/60', text: 'text-amber-700' },
+              { icon: <Layers size={20} />, label: 'Staking',    steps: ['Choose lock term', 'Deposit funds', 'Receive fixed APY daily'], color: 'border-indigo-200 bg-indigo-50/60', text: 'text-indigo-700' },
+              { icon: <ArrowLeftRight size={20} />, label: 'P2P',       steps: ['Post buy/sell offer', 'Get matched', 'Escrow releases funds'], color: 'border-teal-200 bg-teal-50/60', text: 'text-teal-700' },
+              { icon: <TrendingUp size={20} />, label: 'Invest',     steps: ['Pick a plan', 'Funds go to work', 'Withdraw daily returns'], color: 'border-emerald-200 bg-emerald-50/60', text: 'text-emerald-700' },
             ].map(({ icon, label, steps, color, text }) => (
               <FadeIn key={label}>
                 <div className={`rounded-2xl border p-5 ${color} h-full`}>
@@ -723,8 +735,8 @@ export default function Landing() {
                         <span className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white bg-gradient-to-br ${
                           text === 'text-amber-700' ? 'from-amber-500 to-orange-500' :
                           text === 'text-indigo-700' ? 'from-indigo-500 to-purple-600' :
-                          text === 'text-teal-700' ? 'from-teal-500 to-brand' :
-                          'from-brand to-emerald-400'
+                          text === 'text-teal-700' ? 'from-teal-500 to-emerald-600' :
+                          'from-[#00674F] to-emerald-500'
                         }`}>{i + 1}</span>
                         {s}
                       </li>
@@ -738,11 +750,13 @@ export default function Landing() {
       </section>
 
       {/* ── Why RPM ── */}
-      <section className="py-20 bg-gray-50/60">
+      <section className="py-16 sm:py-20 bg-emerald-50/35">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <FadeIn className="text-center mb-14">
-            <span className="text-brand font-semibold tracking-[0.2em] text-sm uppercase">Why Us</span>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mt-2">A better way to invest</h2>
+          <FadeIn className="text-center mb-12">
+            <span className="inline-block text-[#00674F] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full font-bold tracking-widest text-[11px] uppercase">
+              Why Us
+            </span>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mt-3">A better way to invest</h2>
           </FadeIn>
           <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
             {[
@@ -751,11 +765,11 @@ export default function Landing() {
               { icon: <Lock     size={20} />, title: 'Bank‑Grade Security',       desc: '256‑bit encryption, cold storage, and regular security audits.' },
               { icon: <Users    size={20} />, title: 'Community of 12k+ Members', desc: 'Join a growing community of investors across Properties, Staking, P2P, and more.' },
             ].map((item, i) => (
-              <FadeIn key={i} delay={i * 80}>
-                <div className="flex items-start gap-4 bg-white p-5 rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5">
-                  <div className="w-10 h-10 bg-brand/10 rounded-lg flex items-center justify-center text-brand shrink-0">{item.icon}</div>
+              <FadeIn key={i} delay={i * 70}>
+                <div className="flex items-start gap-4 bg-white p-5 rounded-2xl border border-gray-200/80 shadow-xs hover:border-emerald-200 hover:shadow-md transition-all duration-300 hover:-translate-y-0.5">
+                  <div className="w-10 h-10 bg-emerald-50 border border-emerald-100 rounded-xl flex items-center justify-center text-[#00674F] shrink-0">{item.icon}</div>
                   <div>
-                    <h4 className="font-semibold text-gray-900">{item.title}</h4>
+                    <h4 className="font-bold text-gray-900">{item.title}</h4>
                     <p className="text-sm text-gray-500 mt-0.5">{item.desc}</p>
                   </div>
                 </div>
@@ -766,28 +780,30 @@ export default function Landing() {
       </section>
 
       {/* ── Testimonials ── */}
-      <section className="py-20">
+      <section className="py-16 sm:py-20 bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <FadeIn className="text-center mb-14">
-            <span className="text-brand font-semibold tracking-[0.2em] text-sm uppercase">Testimonials</span>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mt-2">What our investors say</h2>
+          <FadeIn className="text-center mb-12">
+            <span className="inline-block text-[#00674F] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full font-bold tracking-widest text-[11px] uppercase">
+              Testimonials
+            </span>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mt-3">What our investors say</h2>
           </FadeIn>
-          <div className="grid md:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-3 gap-6 sm:gap-8">
             {testimonials.map((t, i) => (
-              <FadeIn key={i} delay={i * 100}>
-                <div className="bg-white p-7 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1 h-full flex flex-col">
+              <FadeIn key={i} delay={i * 90}>
+                <div className="bg-white p-7 rounded-2xl border border-gray-200/80 shadow-xs hover:border-emerald-200 hover:shadow-md transition-all duration-300 hover:-translate-y-1 h-full flex flex-col">
                   <div className="flex gap-0.5 mb-4">
                     {Array.from({ length: t.stars }).map((_, s) => (
                       <Star key={s} size={15} className="text-amber-400 fill-amber-400" />
                     ))}
                   </div>
                   <p className="text-gray-600 text-sm leading-relaxed flex-1">"{t.text}"</p>
-                  <div className="mt-5 flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-brand/10 flex items-center justify-center text-brand font-bold text-sm">
+                  <div className="mt-5 flex items-center gap-3 pt-4 border-t border-gray-100">
+                    <div className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-[#00674F] font-bold text-sm">
                       {t.name.charAt(0)}
                     </div>
                     <div>
-                      <p className="font-semibold text-gray-900 text-sm">{t.name}</p>
+                      <p className="font-bold text-gray-900 text-sm">{t.name}</p>
                       <p className="text-gray-400 text-xs">{t.location}</p>
                     </div>
                   </div>
@@ -802,64 +818,63 @@ export default function Landing() {
       <FAQSection />
 
       {/* ── CTA ── */}
-      <section className="py-20 bg-gradient-to-br from-gray-900 via-gray-900 to-brand/30 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-brand/10 via-transparent to-transparent" />
+      <section className="py-16 sm:py-20 bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 relative overflow-hidden">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative">
           <FadeIn>
-            <h2 className="text-3xl md:text-5xl font-bold text-white mb-4 leading-tight">
+            <h2 className="text-3xl md:text-5xl font-extrabold text-white mb-4 leading-tight">
               Ready to grow<br />your wealth?
             </h2>
-            <p className="text-gray-300 text-lg mb-4">Join thousands of investors already earning through Properties, Staking, P2P, and Investments.</p>
-            <div className="flex flex-wrap justify-center gap-3 mb-8">
+            <p className="text-emerald-100 text-base sm:text-lg mb-6">Join thousands of investors already earning through Properties, Staking, P2P, and Investments.</p>
+            <div className="flex flex-wrap justify-center gap-2.5 mb-8">
               {[
                 { icon: <Home size={14} />, label: 'Properties' },
                 { icon: <Layers size={14} />, label: 'Staking' },
                 { icon: <ArrowLeftRight size={14} />, label: 'P2P' },
                 { icon: <TrendingUp size={14} />, label: 'Invest' },
               ].map(({ icon, label }) => (
-                <span key={label} className="inline-flex items-center gap-1.5 bg-white/10 border border-white/20 text-white text-xs font-medium px-3 py-1.5 rounded-full">
+                <span key={label} className="inline-flex items-center gap-1.5 bg-white/15 border border-white/25 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full backdrop-blur-sm">
                   {icon}{label}
                 </span>
               ))}
             </div>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link to="/signup" className="inline-flex items-center justify-center gap-2 bg-brand hover:bg-brand-dark text-white px-8 py-4 rounded-xl font-semibold text-base shadow-lg hover:shadow-xl transition">
+              <Link to="/signup" className="inline-flex items-center justify-center gap-2 bg-white text-[#00674F] hover:bg-emerald-50 px-8 py-4 rounded-xl font-extrabold text-base shadow-lg transition">
                 Open Account Free <ArrowRight size={18} />
               </Link>
-              <a href="#products" className="inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 px-8 py-4 rounded-xl font-medium text-base transition">
+              <a href="#products" className="inline-flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 px-8 py-4 rounded-xl font-semibold text-base transition backdrop-blur-sm">
                 Explore Products
               </a>
             </div>
-            <p className="mt-6 text-gray-500 text-sm">No hidden fees. Cancel anytime.</p>
+            <p className="mt-6 text-emerald-200/80 text-sm">No hidden fees. Cancel anytime.</p>
           </FadeIn>
         </div>
       </section>
 
       {/* ── Footer ── */}
-      <footer className="bg-gray-950 text-gray-400 pt-14 pb-8">
+      <footer className="bg-[#06281f] text-emerald-100/75 pt-14 pb-8">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid md:grid-cols-4 gap-10">
             <div>
               <div className="flex items-center gap-2.5 mb-4">
-                <div className="w-9 h-9 bg-brand rounded-lg flex items-center justify-center shadow-sm">
-                  <span className="text-white font-bold text-lg tracking-tight">R</span>
+                <div className="w-9 h-9 bg-emerald-600 rounded-xl flex items-center justify-center shadow-sm">
+                  <span className="text-white font-extrabold text-lg tracking-tight">R</span>
                 </div>
-                <span className="text-xl font-bold text-white tracking-tight">RPM</span>
+                <span className="text-xl font-extrabold text-white tracking-tight">RPM</span>
               </div>
-              <p className="text-sm text-gray-400 mb-3 leading-relaxed">Properties, Staking, P2P trading, and managed investments — one platform for long‑term wealth growth.</p>
-              <a href="mailto:support@remaprofitmachine.com" className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white transition">
+              <p className="text-sm text-emerald-100/70 mb-3 leading-relaxed">Properties, Staking, P2P trading, and managed investments — one platform for long‑term wealth growth.</p>
+              <a href="mailto:support@remaprofitmachine.com" className="inline-flex items-center gap-2 text-sm text-emerald-100/80 hover:text-white transition">
                 <Mail size={14} /><span>support@remaprofitmachine.com</span>
               </a>
-              <div className="mt-2 flex items-center gap-2 text-sm text-gray-500">
+              <div className="mt-2 flex items-center gap-2 text-sm text-emerald-200/60">
                 <Phone size={13} /><span>+1 (800) 555‑0199</span>
               </div>
-              <div className="mt-1 flex items-center gap-2 text-sm text-gray-500">
+              <div className="mt-1 flex items-center gap-2 text-sm text-emerald-200/60">
                 <MapPin size={13} /><span>Boston, MA</span>
               </div>
             </div>
 
             <div>
-              <h4 className="text-white font-semibold mb-3 text-sm">Products</h4>
+              <h4 className="text-white font-bold mb-3 text-sm">Products</h4>
               <ul className="space-y-2 text-sm">
                 <li><a href="#products" className="hover:text-white transition flex items-center gap-1.5"><Home size={12} />Properties</a></li>
                 <li><a href="#products" className="hover:text-white transition flex items-center gap-1.5"><Layers size={12} />Staking</a></li>
@@ -870,7 +885,7 @@ export default function Landing() {
               </ul>
             </div>
             <div>
-              <h4 className="text-white font-semibold mb-3 text-sm">Company</h4>
+              <h4 className="text-white font-bold mb-3 text-sm">Company</h4>
               <ul className="space-y-2 text-sm">
                 <li><Link to="/about"   className="hover:text-white transition">About</Link></li>
                 <li><Link to="/contact" className="hover:text-white transition">Contact</Link></li>
@@ -878,7 +893,7 @@ export default function Landing() {
               </ul>
             </div>
             <div>
-              <h4 className="text-white font-semibold mb-3 text-sm">Legal</h4>
+              <h4 className="text-white font-bold mb-3 text-sm">Legal</h4>
               <ul className="space-y-2 text-sm">
                 <li><Link to="/terms"    className="hover:text-white transition">Terms of Service</Link></li>
                 <li><Link to="/privacy"  className="hover:text-white transition">Privacy Policy</Link></li>
@@ -886,9 +901,9 @@ export default function Landing() {
               </ul>
             </div>
           </div>
-          <div className="border-t border-gray-800/60 mt-10 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-gray-600">
+          <div className="border-t border-emerald-900/80 mt-10 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-emerald-200/50">
             <span>&copy; {new Date().getFullYear()} RPM (Rema Profit Machine). All rights reserved.</span>
-            <div className="flex items-center gap-2 text-gray-600">
+            <div className="flex items-center gap-2 text-emerald-200/60">
               <Lock size={11} />
               <span>256-bit SSL Secured</span>
               <span className="mx-2">·</span>

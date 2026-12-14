@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { toast } from 'sonner';
-import { Save, Wallet, DollarSign, Bell, Gift, Settings as SettingsIcon, FileText } from 'lucide-react';
+import { Save, Wallet, DollarSign, Bell, Gift, Settings as SettingsIcon, FileText, Snowflake } from 'lucide-react';
+import {
+  DEFAULT_HOLIDAY_SETTINGS,
+  emitHolidaySettingsUpdated,
+  isHolidayPeriodActive,
+  type HolidaySettings,
+} from '../../hooks/useHolidaySettings';
 import { useAuthStore } from '../../store/authStore';
 import { notifyUsers } from '../../lib/notify';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface DepositMethod {
   currency: string;
@@ -104,6 +111,7 @@ export default function AdminSettings() {
 
   // Statement Print Fee
   const [statementPrintFee, setStatementPrintFee] = useState('1000');
+  const [holidaySettings, setHolidaySettings] = useState<HolidaySettings>(DEFAULT_HOLIDAY_SETTINGS);
 
   useEffect(() => {
     fetchSettings();
@@ -137,6 +145,9 @@ export default function AdminSettings() {
         }
         if (s.key === 'property_scroll_speed') setScrollSpeed(s.value);
         if (s.key === 'statement_print_fee') setStatementPrintFee(s.value);
+        if (s.key === 'holiday_celebration') {
+          try { setHolidaySettings({ ...DEFAULT_HOLIDAY_SETTINGS, ...JSON.parse(s.value) }); } catch (err) { console.warn('Failed parsing holiday settings', err); }
+        }
       });
     }
     setLoading(false);
@@ -159,6 +170,7 @@ export default function AdminSettings() {
         { key: 'locked_notifications', value: JSON.stringify(lockedNotif) },
         { key: 'property_scroll_speed', value: scrollSpeed },
         { key: 'statement_print_fee', value: statementPrintFee },
+        { key: 'holiday_celebration', value: JSON.stringify(holidaySettings) },
       ];
       for (const u of updates) {
         const { error } = await supabase
@@ -182,6 +194,7 @@ export default function AdminSettings() {
         });
       }
 
+      emitHolidaySettingsUpdated(holidaySettings);
       toast.success('Settings updated');
     } catch (err: any) {
       toast.error(err.message);
@@ -209,7 +222,11 @@ export default function AdminSettings() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 px-4 py-8">
-      <h1 className="text-2xl md:text-3xl font-bold">Settings</h1>
+      <AdminPageHeader
+        eyebrow="Platform Configuration"
+        title="System Settings"
+        subtitle="Configure deposit wallets, bonuses, inactivity warnings, holiday snowfall, and global notification locks."
+      />
       <form onSubmit={handleSave} className="space-y-6">
 
         {/* Deposit Methods */}
@@ -427,6 +444,107 @@ export default function AdminSettings() {
               />
               <p className="text-xs text-gray-400 mt-1">Current fee: <strong>${statementPrintFee}</strong>. Set to 0 for free statements.</p>
             </div>
+          </div>
+        </div>
+
+        {/* Holiday Celebration (Snowfall) */}
+        <div className="bg-white rounded-2xl shadow-sm border p-6">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <h2 className="text-xl font-semibold flex items-center gap-2">
+              <Snowflake size={20} className="text-brand" /> Holiday Celebration &amp; Snowfall
+            </h2>
+            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
+              isHolidayPeriodActive(holidaySettings)
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-gray-50 text-gray-600 border-gray-200'
+            }`}>
+              {isHolidayPeriodActive(holidaySettings) ? 'Active Now' : 'Inactive'}
+            </span>
+          </div>
+          <p className="text-xs text-gray-500 mt-1">
+            Display gentle falling snow and seasonal accents across the platform during holiday periods (auto-activates Dec 1 – Jan 7 or custom dates).
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Activation Mode</label>
+              <select
+                value={holidaySettings.mode}
+                onChange={(e) => setHolidaySettings({ ...holidaySettings, mode: e.target.value as HolidaySettings['mode'] })}
+                className="w-full border rounded-xl px-4 py-2 mt-1 bg-white focus:ring-2 focus:ring-brand"
+              >
+                <option value="auto">Auto (Holiday Dates)</option>
+                <option value="on">Always On</option>
+                <option value="off">Off</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Particle Theme</label>
+              <select
+                value={holidaySettings.theme}
+                onChange={(e) => setHolidaySettings({ ...holidaySettings, theme: e.target.value as HolidaySettings['theme'] })}
+                className="w-full border rounded-xl px-4 py-2 mt-1 bg-white focus:ring-2 focus:ring-brand"
+              >
+                <option value="snowfall">Winter Snowfall</option>
+                <option value="winter_gold">Winter Gold</option>
+                <option value="new_year">New Year Celebration</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Density</label>
+              <select
+                value={holidaySettings.intensity}
+                onChange={(e) => setHolidaySettings({ ...holidaySettings, intensity: e.target.value as HolidaySettings['intensity'] })}
+                className="w-full border rounded-xl px-4 py-2 mt-1 bg-white focus:ring-2 focus:ring-brand"
+              >
+                <option value="subtle">Subtle</option>
+                <option value="medium">Medium</option>
+                <option value="festive">Festive</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Custom Start Date (Optional)</label>
+              <input
+                type="date"
+                value={holidaySettings.startDate}
+                onChange={(e) => setHolidaySettings({ ...holidaySettings, startDate: e.target.value })}
+                className="w-full border rounded-xl px-4 py-2 mt-1 focus:ring-2 focus:ring-brand"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Custom End Date (Optional)</label>
+              <input
+                type="date"
+                value={holidaySettings.endDate}
+                onChange={(e) => setHolidaySettings({ ...holidaySettings, endDate: e.target.value })}
+                className="w-full border rounded-xl px-4 py-2 mt-1 focus:ring-2 focus:ring-brand"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 items-center">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Holiday Greeting Badge (Optional)</label>
+              <input
+                type="text"
+                value={holidaySettings.bannerText}
+                onChange={(e) => setHolidaySettings({ ...holidaySettings, bannerText: e.target.value })}
+                className="w-full border rounded-xl px-4 py-2 mt-1 focus:ring-2 focus:ring-brand"
+                placeholder="e.g. Season's Greetings from RPM"
+                maxLength={60}
+              />
+            </div>
+            <label className="flex items-center gap-2.5 text-sm font-medium text-gray-700 pt-5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={holidaySettings.showOnAdmin}
+                onChange={(e) => setHolidaySettings({ ...holidaySettings, showOnAdmin: e.target.checked })}
+                className="rounded border-gray-300 text-brand focus:ring-brand"
+              />
+              Show snowfall on Admin pages as well
+            </label>
           </div>
         </div>
         <button type="submit" disabled={saving} className="bg-brand hover:bg-brand-dark text-white px-6 py-2.5 rounded-xl flex items-center gap-2 transition disabled:opacity-70">

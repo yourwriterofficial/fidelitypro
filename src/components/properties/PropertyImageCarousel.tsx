@@ -60,6 +60,13 @@ export function PropertyImageCarousel({
                 alt={`${title} ${i + 1}`}
                 className="w-full h-full object-cover"
                 loading={i === 0 ? 'eager' : 'lazy'}
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.dataset.fallbackApplied) {
+                    img.dataset.fallbackApplied = '1';
+                    img.src = 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800';
+                  }
+                }}
               />
             )}
           </div>

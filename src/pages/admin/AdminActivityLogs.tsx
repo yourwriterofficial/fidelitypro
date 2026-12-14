@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { toast } from 'sonner';
 import { RefreshCw, Activity, Filter, Trash2, X, Eye } from 'lucide-react';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface LogEntry {
   id: string; 
@@ -246,15 +247,19 @@ export default function AdminActivityLogs() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Activity Logs</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{filtered.length} entries across all activity types</p>
-        </div>
-        <button onClick={fetchLogs} className="bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-medium transition">
-          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
-        </button>
-      </div>
+      <AdminPageHeader
+        eyebrow="Audit & Telemetry"
+        title="Activity Logs"
+        subtitle={`${filtered.length} entries across all platform activity types`}
+        actions={
+          <button
+            onClick={fetchLogs}
+            className="bg-white/15 hover:bg-white/25 text-white border border-white/20 px-4 py-2.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-bold transition backdrop-blur-sm"
+          >
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+        }
+      />
 
       <div className="flex items-center gap-2 flex-wrap">
         <div className="flex items-center gap-1.5 text-sm text-gray-500 mr-1"><Filter size={14} /> Filter:</div>

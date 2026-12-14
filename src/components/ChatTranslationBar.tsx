@@ -180,8 +180,8 @@ export default function ChatTranslationBar({
       )}
 
       {/* ── TOOLBAR: Language Pickers & Translate Trigger ─────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 px-0.5 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* Outgoing target language selector */}
           <div className="relative">
             <button
@@ -190,7 +190,7 @@ export default function ChatTranslationBar({
                 setComposeDropdownOpen(!composeDropdownOpen);
                 setReadingDropdownOpen(false);
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-medium transition text-[11px] border border-slate-200/60 dark:border-slate-700/60"
+              className="flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-medium transition text-[11px] border border-slate-200/60 dark:border-slate-700/60 whitespace-nowrap"
               title="Select language to translate your outgoing message into"
             >
               <Languages size={12} className="text-indigo-600 dark:text-indigo-400" />
@@ -242,7 +242,7 @@ export default function ChatTranslationBar({
                 setReadingDropdownOpen(!readingDropdownOpen);
                 setComposeDropdownOpen(false);
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-medium transition text-[11px] border border-slate-200/60 dark:border-slate-700/60"
+              className="flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-medium transition text-[11px] border border-slate-200/60 dark:border-slate-700/60 whitespace-nowrap"
               title="Language you want to read all incoming messages in"
             >
               <BookOpen size={12} className="text-emerald-600 dark:text-emerald-400" />
@@ -304,7 +304,7 @@ export default function ChatTranslationBar({
           type="button"
           onClick={handleTranslateClick}
           disabled={!currentDraft.trim() || isTranslating}
-          className="flex items-center gap-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-40 disabled:hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 rounded-xl font-bold transition text-[11px] border border-indigo-200/60 dark:border-indigo-800/60"
+          className="flex items-center gap-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-40 disabled:hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 rounded-lg font-bold transition text-[11px] border border-indigo-200/60 dark:border-indigo-800/60 whitespace-nowrap shrink-0"
         >
           {isTranslating ? (
             <>

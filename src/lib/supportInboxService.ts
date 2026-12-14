@@ -1,6 +1,12 @@
 import { supabase } from './supabaseClient';
 import { notifyUser, notifyAdmins } from './notify';
 import { wrapInRpmSiteTemplate } from './rpmEmailTemplate';
+import {
+  deleteThreadInSupabase,
+  fetchInboxThreadsFromSupabase,
+  syncThreadToSupabase,
+  updateThreadInSupabase,
+} from './unifiedInboxSync';
 
 export interface EmailMailbox {
   id: string;
@@ -182,6 +188,94 @@ function saveThreadsToStorage(threads: EmailThread[]) {
 /**
  * Fetch all threads matching optional mailbox, queue filter, and search term
  */
+export async function hydrateInboxFromSupabase(): Promise<EmailThread[]> {
+  const remote = await fetchInboxThreadsFromSupabase();
+  const local = loadThreadsFromStorage();
+  const merged = new Map<string, EmailThread>();
+  for (const t of local) {
+    if (!isMockThread(t)) merged.set(t.id, t);
+  }
+  if (remote !== null) {
+    for (const t of remote) {
+      if (!isMockThread(t)) merged.set(t.id, t);
+    }
+  }
+
+  // Also include outbound emails recorded in email_logs (e.g., from /admin/users, /admin/notifications, /admin/kyc)
+  try {
+    const { data: logs, error: logErr } = await supabase
+      .from('email_logs')
+      .select('id, recipient, subject, body, created_at')
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (!logErr && logs && logs.length > 0) {
+      const existingThreads = Array.from(merged.values());
+      for (const log of logs) {
+        if (!log.recipient || !log.subject) continue;
+        const logTime = new Date(log.created_at).getTime();
+        const recipLower = log.recipient.toLowerCase();
+        const subjLower = log.subject.toLowerCase();
+
+        const alreadyInThread = existingThreads.some((t) =>
+          t.customerEmail?.toLowerCase() === recipLower &&
+          t.messages?.some(
+            (m) =>
+              m.direction === 'outbound' &&
+              (m.subject || t.subject || '').toLowerCase() === subjLower &&
+              Math.abs(new Date(m.createdAt).getTime() - logTime) < 5 * 60 * 1000
+          )
+        );
+        if (alreadyInThread) continue;
+
+        const threadId = `emaillog_${log.id}`;
+        const plainText = (log.body || '')
+          .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const syntheticThread: EmailThread = {
+          id: threadId,
+          mailboxId: 'mb_support',
+          subject: log.subject,
+          customerEmail: log.recipient,
+          customerName: log.recipient.split('@')[0],
+          status: 'open',
+          priority: 'normal',
+          unread: false,
+          lastMessageAt: log.created_at,
+          messagesCount: 1,
+          messages: [
+            {
+              id: `msg_${threadId}`,
+              threadId,
+              mailboxId: 'mb_support',
+              direction: 'outbound',
+              fromAddress: 'noreply@remaprofitmachine.com',
+              fromName: 'RPM Mailer',
+              toAddresses: [log.recipient],
+              subject: log.subject,
+              bodyText: plainText || log.subject,
+              bodyHtml: log.body || `<p>${log.subject}</p>`,
+              createdAt: log.created_at,
+            },
+          ],
+        };
+        merged.set(threadId, syntheticThread);
+      }
+    }
+  } catch (err) {
+    console.warn('[supportInboxService] Failed to merge email_logs:', err);
+  }
+
+  const result = Array.from(merged.values()).sort(
+    (a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
+  );
+  saveThreadsToStorage(result);
+  return result;
+}
+
 export function getInboxThreads(
   mailboxId?: string,
   filterQueue: 'all' | 'open' | 'urgent' | 'pending' | 'resolved' = 'all',
@@ -236,6 +330,7 @@ export function updateInboxThreadStatus(id: string, status: EmailThread['status'
   if (!thread) return null;
   thread.status = status;
   saveThreadsToStorage(threads);
+  void updateThreadInSupabase(id, { status });
   return thread;
 }
 
@@ -245,6 +340,7 @@ export function updateInboxThreadPriority(id: string, priority: EmailThread['pri
   if (!thread) return null;
   thread.priority = priority;
   saveThreadsToStorage(threads);
+  void updateThreadInSupabase(id, { priority });
   return thread;
 }
 
@@ -254,6 +350,7 @@ export function markInboxThreadRead(id: string, unread: boolean = false): EmailT
   if (!thread) return null;
   thread.unread = unread;
   saveThreadsToStorage(threads);
+  void updateThreadInSupabase(id, { unread });
   return thread;
 }
 
@@ -261,6 +358,7 @@ export function deleteInboxThread(id: string): boolean {
   const threads = loadThreadsFromStorage();
   const filtered = threads.filter((t) => t.id !== id);
   saveThreadsToStorage(filtered);
+  void deleteThreadInSupabase(id);
   return true;
 }
 
@@ -359,8 +457,9 @@ export async function sendSupportOutboundEmail(params: {
   thread.lastMessageAt = nowIso;
   thread.unread = false;
   saveThreadsToStorage(threads);
+  void syncThreadToSupabase(thread);
 
-  // Deliver via serverless proxy /api/send-email
+  // Deliver via serverless proxy /api/send-email, with automatic Supabase Edge Function fallback
   let providerId: string | null = null;
   let sendError: string | undefined = undefined;
 
@@ -379,14 +478,35 @@ export async function sendSupportOutboundEmail(params: {
       }),
     });
 
-    const data = await res.json();
-    if (!res.ok && !data.success) {
-      sendError = data.error || `HTTP ${res.status}`;
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const data = await res.json();
+      if (!data.success) {
+        sendError = data.error || `HTTP ${res.status}`;
+      } else {
+        providerId = data.providerId || null;
+      }
     } else {
-      providerId = data.providerId || null;
+      throw new Error(`Proxy unavailable (${res.status})`);
     }
-  } catch (err: any) {
-    sendError = err.message || 'Network dispatch error';
+  } catch {
+    try {
+      const { data: fnData, error: fnErr } = await supabase.functions.invoke('send-email', {
+        body: {
+          to: params.to,
+          from: `${mailbox.displayName} <${mailbox.address}>`,
+          subject: params.subject,
+          html: finalHtml,
+        },
+      });
+      if (fnErr) {
+        sendError = fnErr.message || 'Edge Function dispatch error';
+      } else {
+        providerId = fnData?.id || fnData?.providerId || 'supabase-send-email';
+      }
+    } catch (fallbackErr: any) {
+      sendError = fallbackErr?.message || 'Network dispatch error';
+    }
   }
 
   // Also log to Supabase email_logs if possible
@@ -567,6 +687,7 @@ export async function ingestInboundEmail(params: InboundEmailParams): Promise<{
   }
 
   // NOTIFY ADMINS: In-app notification + push alert
+  void syncThreadToSupabase(thread);
   try {
     await notifyAdmins({
       title: `New Email: ${rawSubject}`,

@@ -2,9 +2,9 @@ import { useInactivityTimer } from '../hooks/useInactivityTimer';
 import { Clock, AlertTriangle } from 'lucide-react';
 
 export default function InactivityBanner() {
-  const { timeLeft, hasInvestment } = useInactivityTimer();
+  const { timeLeft, hasInvestment, warningEnabled, customMessage } = useInactivityTimer();
 
-  if (hasInvestment || timeLeft === null || timeLeft <= 0) return null;
+  if (!warningEnabled || hasInvestment || timeLeft === null || timeLeft <= 0) return null;
 
   const formatTime = (seconds: number) => {
     const h = Math.floor(seconds / 3600);
@@ -33,11 +33,22 @@ export default function InactivityBanner() {
           Account Deactivation Warning
         </p>
         <p className={`text-xs mt-0.5 leading-relaxed ${isUrgent ? 'text-red-700' : 'text-amber-700'}`}>
-          Make an investment within{' '}
-          <span className={`font-bold font-mono tracking-tight ${isUrgent ? 'text-red-900' : 'text-amber-900'}`}>
-            {formatTime(timeLeft)}
-          </span>
-          {' '}or your account will be deactivated. This measure is to counter scammers and protect verified investors. This platform is for active investors only.
+          {customMessage ? (
+            <>
+              {customMessage}{' '}
+              <span className={`font-bold font-mono tracking-tight ${isUrgent ? 'text-red-900' : 'text-amber-900'}`}>
+                ({formatTime(timeLeft)} remaining)
+              </span>
+            </>
+          ) : (
+            <>
+              Make an investment within{' '}
+              <span className={`font-bold font-mono tracking-tight ${isUrgent ? 'text-red-900' : 'text-amber-900'}`}>
+                {formatTime(timeLeft)}
+              </span>
+              {' '}or your account will be deactivated. This measure is to counter scammers and protect verified investors. This platform is for active investors only.
+            </>
+          )}
         </p>
       </div>
     </div>

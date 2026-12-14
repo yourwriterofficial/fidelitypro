@@ -3,10 +3,11 @@
 // and into a server-side Edge Function that has the service role key.
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { getSupabasePublishableKey, getSupabaseSecretKey } from '../_shared/keys.ts';
 
 const supabaseAdmin = createClient(
   Deno.env.get('SUPABASE_URL')!,
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  getSupabaseSecretKey(),
   { auth: { autoRefreshToken: false, persistSession: false } }
 );
 
@@ -34,7 +35,7 @@ serve(async (req: Request) => {
     // Verify the token belongs to an admin
     const callerClient = createClient(
       Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_ANON_KEY')!,
+      getSupabasePublishableKey(),
     );
     const { data: { user: caller }, error: authError } = await callerClient.auth.getUser(
       authHeader.replace('Bearer ', '')

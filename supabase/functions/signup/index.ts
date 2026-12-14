@@ -1,9 +1,10 @@
 // supabase/functions/signup/index.ts
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { getSupabaseSecretKey, supabaseServiceHeaders } from "../_shared/keys.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SERVICE_ROLE_KEY = getSupabaseSecretKey();
 const supabaseAdmin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -33,11 +34,9 @@ async function sendWelcomeEmail(to: string, name: string) {
     // Fetch local send-email function
     const res = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
       method: "POST",
-      headers: {
+      headers: supabaseServiceHeaders(SERVICE_ROLE_KEY, {
         "Content-Type": "application/json",
-        "apikey": SERVICE_ROLE_KEY,
-        "Authorization": `Bearer ${SERVICE_ROLE_KEY}`,
-      },
+      }),
       body: JSON.stringify({
         to,
         subject: "Welcome to RPM!",
@@ -84,11 +83,9 @@ async function notifyAdminsOnSignup(user: { id: string; email: string; name: str
     // 2. Dispatch push notification to all admins
     const pushRes = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
       method: "POST",
-      headers: {
+      headers: supabaseServiceHeaders(SERVICE_ROLE_KEY, {
         "Content-Type": "application/json",
-        "apikey": SERVICE_ROLE_KEY,
-        "Authorization": `Bearer ${SERVICE_ROLE_KEY}`,
-      },
+      }),
       body: JSON.stringify({
         user_ids: adminIds,
         title,
@@ -124,11 +121,9 @@ serve(async (req) => {
     // 1. Create auth user via direct REST call (bypasses AuthRetryableFetchError)
     const createUserRes = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
       method: "POST",
-      headers: {
-        "Authorization": `Bearer ${SERVICE_ROLE_KEY}`,
-        "apikey": SERVICE_ROLE_KEY,
+      headers: supabaseServiceHeaders(SERVICE_ROLE_KEY, {
         "Content-Type": "application/json",
-      },
+      }),
       body: JSON.stringify({
         email,
         password,
@@ -180,7 +175,7 @@ serve(async (req) => {
       console.error("Profile upsert error:", profileError.message, profileError.code);
       await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${user.id}`, {
         method: "DELETE",
-        headers: { "Authorization": `Bearer ${SERVICE_ROLE_KEY}`, "apikey": SERVICE_ROLE_KEY },
+        headers: supabaseServiceHeaders(SERVICE_ROLE_KEY),
       });
       return new Response(
         JSON.stringify({ error: "Failed to create profile: " + (profileError.message || profileError.code) }),

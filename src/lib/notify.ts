@@ -111,19 +111,18 @@ async function dispatchNotification(params: NotifyParams): Promise<void> {
   const { userId, title, message, type, link } = params;
 
   // 1. Write to database notifications table
-  try {
-    const { error } = await supabase.from('notifications').insert({
-      user_id: userId,
-      title,
-      message,
-      type,
-      link: link || null,
-      read: false,
-      created_at: new Date().toISOString(),
-    });
-    if (error) throw error;
-  } catch (e) {
-    console.error('[notify] Failed to write to notifications table:', e);
+  const { error } = await supabase.from('notifications').insert({
+    user_id: userId,
+    title,
+    message,
+    type,
+    link: link || null,
+    read: false,
+    created_at: new Date().toISOString(),
+  });
+  if (error) {
+    console.error('[notify] Failed to write to notifications table:', error);
+    throw error;
   }
 
   // 2. Call send-push edge function (respecting push preferences & admin locks)
@@ -132,7 +131,7 @@ async function dispatchNotification(params: NotifyParams): Promise<void> {
     const pushEnabled = await isNotificationEnabled(userId, key);
 
     if (pushEnabled) {
-      await supabase.functions.invoke('send-push', {
+      const { error: pushError } = await supabase.functions.invoke('send-push', {
         body: {
           user_ids: [userId],
           title,
@@ -142,6 +141,9 @@ async function dispatchNotification(params: NotifyParams): Promise<void> {
           notification_type: type,
         },
       });
+      if (pushError) {
+        console.warn('[notify] Push notification edge function returned error (non-fatal):', pushError);
+      }
     }
   } catch (e) {
     console.warn('[notify] Push notification invoke failed (non-fatal):', e);
@@ -190,7 +192,8 @@ export async function sendEmailToUser(
     }
 
     // 3. Send email
-    await sendEmailAndLog(profile.email, subject, htmlContent);
+    const res = await sendEmailAndLog(profile.email, subject, htmlContent);
+    if (res?.error) throw res.error;
     return true;
   } catch (err) {
     console.error('[notify] sendEmailToUser failed:', err);
@@ -236,9 +239,126 @@ export async function queueMessageEmailToUser(
   }
 }
 
-/** Sends a notification to multiple users (bulk broadcast — not subject to the per-recipient rate limit) */
-export async function notifyUsers(userIds: string[], params: Omit<NotifyParams, 'userId'>): Promise<void> {
-  await Promise.all(userIds.map(userId => dispatchNotification({ ...params, userId })));
+export interface NotifyBatchResult {
+  total: number;
+  inserted: number;
+  pushOk: boolean;
+  pushError?: string;
+}
+
+export interface EmailBatchResult {
+  sent: number;
+  skippedByPref: number;
+  failed: number;
+}
+
+/** Sends a notification to multiple users (batched DB insert + batched push fan-out) */
+export async function notifyUsers(userIds: string[], params: Omit<NotifyParams, 'userId'>): Promise<NotifyBatchResult> {
+  const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+  if (uniqueIds.length === 0) {
+    return { total: 0, inserted: 0, pushOk: true };
+  }
+
+  const nowIso = new Date().toISOString();
+  const rows = uniqueIds.map(userId => ({
+    user_id: userId,
+    title: params.title,
+    message: params.message,
+    type: params.type,
+    link: params.link || null,
+    read: false,
+    created_at: nowIso,
+  }));
+
+  const { error: insertError } = await supabase.from('notifications').insert(rows);
+  if (insertError) {
+    console.error('[notifyUsers] Batch notifications insert failed:', insertError);
+    throw insertError;
+  }
+
+  let pushOk = true;
+  let pushError: string | undefined;
+  const chunkSize = 50;
+  for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+    const chunk = uniqueIds.slice(i, i + chunkSize);
+    try {
+      const { error } = await supabase.functions.invoke('send-push', {
+        body: {
+          user_ids: chunk,
+          title: params.title,
+          body: params.message,
+          url: params.link || '/app',
+          tag: params.type,
+          notification_type: params.type,
+        },
+      });
+      if (error) {
+        pushOk = false;
+        pushError = error.message || 'Push service error';
+        console.warn('[notifyUsers] send-push error:', error);
+      }
+    } catch (err: any) {
+      pushOk = false;
+      pushError = err?.message || 'Failed to invoke send-push';
+      console.warn('[notifyUsers] send-push exception:', err);
+    }
+  }
+
+  return { total: uniqueIds.length, inserted: uniqueIds.length, pushOk, pushError };
+}
+
+/** Sends an email alert to multiple users (bulk fan-out, respecting user email preferences & admin locks) */
+export async function sendEmailsToUsers(
+  userIds: string[],
+  type: 'info' | 'warning' | 'success' | 'alert',
+  subject: string,
+  htmlContent: string
+): Promise<EmailBatchResult> {
+  const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return { sent: 0, skippedByPref: 0, failed: 0 };
+
+  const { data: profiles, error: profErr } = await supabase
+    .from('profiles')
+    .select('id, email')
+    .in('id', uniqueIds);
+  if (profErr) throw profErr;
+
+  let sent = 0;
+  let skippedByPref = 0;
+  let failed = 0;
+  const key = `email_${type}` as const;
+
+  const chunkSize = 5;
+  const list = profiles || [];
+  for (let i = 0; i < list.length; i += chunkSize) {
+    const chunk = list.slice(i, i + chunkSize);
+    await Promise.all(
+      chunk.map(async (profile) => {
+        if (!profile.email) {
+          failed += 1;
+          return;
+        }
+        try {
+          const enabled = await isNotificationEnabled(profile.id, key);
+          if (!enabled) {
+            skippedByPref += 1;
+            return;
+          }
+          const res = await sendEmailAndLog(profile.email, subject, htmlContent);
+          if (res?.error) {
+            failed += 1;
+          } else {
+            sent += 1;
+          }
+        } catch (err) {
+          console.error(`[notify] sendEmailsToUsers failed for ${profile.email}:`, err);
+          failed += 1;
+        }
+      })
+    );
+  }
+
+  return { sent, skippedByPref, failed };
 }
 
 /** Sends an in-app and web-push notification to all admin profiles */

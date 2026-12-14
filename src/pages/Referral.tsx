@@ -86,10 +86,33 @@ export default function Referral() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 pb-10 space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Referral Program</h1>
-        <p className="text-gray-500 text-sm mt-0.5">Share your link, grow your network, earn commissions.</p>
+      {/* Executive Referral Hero */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 p-4 sm:p-6 text-white shadow-md border border-emerald-600/30 space-y-3 sm:space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="space-y-1 sm:space-y-1.5">
+            <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-white">
+              Partner Rewards
+            </span>
+            <h1 className="text-xl sm:text-3xl font-bold text-white tracking-tight">Referral Program</h1>
+            <p className="text-emerald-50/90 text-xs sm:text-sm">Share your link, grow your network, and earn commissions when your referrals invest.</p>
+          </div>
+          <div className="flex gap-2.5 shrink-0">
+            <button onClick={copyLink} className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-emerald-50 text-[#00674F] text-xs font-semibold rounded-xl transition shadow-sm">
+              {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy Link'}
+            </button>
+            <button onClick={shareLink} className="flex items-center gap-2 px-4 py-2.5 bg-white/15 hover:bg-white/20 text-white text-xs font-semibold rounded-xl transition border border-white/20">
+              <Share2 size={14} /> Share
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-white/15 backdrop-blur-sm border border-white/20 rounded-xl p-3 flex items-center gap-2">
+          <LinkIcon size={15} className="text-emerald-200 shrink-0" />
+          <code className="text-xs text-white break-all flex-1 font-mono leading-relaxed">{referralLink}</code>
+          <button onClick={copyLink} className="shrink-0 p-1.5 bg-white/15 hover:bg-white/25 rounded-lg transition" aria-label="Copy referral link">
+            {copied ? <Check size={15} className="text-emerald-200" /> : <Copy size={15} className="text-white" />}
+          </button>
+        </div>
       </div>
 
       {/* Upline */}
@@ -105,32 +128,6 @@ export default function Referral() {
           <ArrowUp size={16} className="text-blue-500 ml-auto" />
         </div>
       )}
-
-      {/* Referral Link Card */}
-      <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-white relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-brand/10 rounded-full blur-2xl" />
-        <div className="relative">
-          <div className="flex items-center gap-2 mb-1">
-            <LinkIcon size={16} className="text-brand" />
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Your Referral Link</p>
-          </div>
-          <p className="text-xs text-gray-500 mb-4">Share this link and earn commissions when your referrals invest.</p>
-          <div className="bg-white/10 backdrop-blur-sm border border-white/10 rounded-xl p-3 flex items-center gap-2 mb-4">
-            <code className="text-xs text-gray-300 break-all flex-1 font-mono leading-relaxed">{referralLink}</code>
-            <button onClick={copyLink} className="shrink-0 p-2 bg-white/10 hover:bg-white/20 rounded-lg transition">
-              {copied ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} className="text-gray-400" />}
-            </button>
-          </div>
-          <div className="flex gap-3">
-            <button onClick={copyLink} className="flex items-center gap-2 px-4 py-2.5 bg-brand hover:bg-brand-dark text-white text-sm font-semibold rounded-xl transition shadow-lg shadow-brand/30">
-              {copied ? <Check size={15} /> : <Copy size={15} />} Copy Link
-            </button>
-            <button onClick={shareLink} className="flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white text-sm font-medium rounded-xl transition border border-white/10">
-              <Share2 size={15} /> Share
-            </button>
-          </div>
-        </div>
-      </div>
 
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

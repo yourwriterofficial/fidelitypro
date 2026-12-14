@@ -106,34 +106,41 @@ export default function Properties() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-16 space-y-8">
-      {/* ── TOP HEADER & PRIMARY ACTION ─────────────────────────────────── */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-900 text-white">
-              Deed Marketplace
-            </span>
-            <span className="text-xs text-slate-400 font-medium">Fractional Title & Escrow</span>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-16 space-y-6">
+      {/* ── EXECUTIVE MARKETPLACE HERO ─────────────────────────────────── */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 text-white p-4 sm:p-6 shadow-md border border-emerald-600/30">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5">
+          <div className="space-y-1.5 sm:space-y-2 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-100 font-medium">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[11px] font-semibold text-white">
+                Deed Marketplace
+              </span>
+              <span className="text-emerald-200/60">·</span>
+              <span className="text-emerald-50">{houseCount} Properties</span>
+              <span className="text-emerald-200/60">·</span>
+              <span className="text-emerald-50">{carCount} Vehicles</span>
+              <span className="text-emerald-200/60">·</span>
+              <span className="text-emerald-50">{myInvestments.length} Owned</span>
+            </div>
+            <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-white">
+              Property &amp; Vehicle Exchange
+            </h1>
+            <p className="text-emerald-50/90 text-xs sm:text-sm leading-relaxed">
+              Acquire fractional real estate and luxury vehicles with 20% down, or submit external MLS/dealer listings for corporate escrow.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Property & Vehicle Exchange
-          </h1>
-          <p className="text-slate-500 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
-            Acquire institutional real estate and luxury vehicles with 20% down, or submit external MLS/dealer listings for assisted corporate escrow.
-          </p>
-        </div>
 
-        <button
-          onClick={() => {
-            setCustomSuccess(false);
-            setCustomModalOpen(true);
-          }}
-          className="bg-brand hover:bg-brand-dark text-white font-extrabold text-xs sm:text-sm px-5 py-3 rounded-2xl shadow-sm hover:shadow-md transition-all flex items-center gap-2 shrink-0 self-start lg:self-auto active:scale-95"
-        >
-          <Plus size={16} />
-          <span>Request Assisted Escrow</span>
-        </button>
+          <button
+            onClick={() => {
+              setCustomSuccess(false);
+              setCustomModalOpen(true);
+            }}
+            className="bg-white hover:bg-emerald-50 text-[#00674F] font-semibold text-xs sm:text-sm px-5 py-3 rounded-xl shadow-sm transition flex items-center gap-2 shrink-0 self-start lg:self-auto"
+          >
+            <Plus size={16} />
+            <span>Request Assisted Escrow</span>
+          </button>
+        </div>
       </div>
 
       {/* ── MY FRACTIONAL DEEDS & ASSISTED ORDERS ──────────────────────────
@@ -150,33 +157,31 @@ export default function Properties() {
         />
       </div>
 
-      {/* ── ASSISTED ACQUISITION CONCIERGE BANNER ────────────────────────── */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 rounded-3xl p-6 sm:p-7 text-white shadow-xl border border-indigo-900/40">
-        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 rounded-full text-[11px] font-bold text-emerald-300 backdrop-blur-md">
-              <ShieldCheck size={14} className="text-emerald-400" />
-              <span>Assisted Corporate Acquisition & Escrow Desk</span>
-            </div>
-            <h3 className="text-lg sm:text-xl font-extrabold tracking-tight">
-              Have an external property or luxury car you'd like RPM to acquire?
+      {/* ── COMPACT EXTERNAL LISTING ESCROW BAR ──────────────────────────── */}
+      <div className="bg-white rounded-2xl px-5 py-4 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-emerald-50 text-brand border border-emerald-100 shrink-0">
+            <ShieldCheck size={18} />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">
+              External Property or Vehicle Escrow
             </h3>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
-              Found a listing on Zillow, Realtor, or AutoTrader? Paste the external listing URL, select up to a 5-year repayment plan, and fund your 20% upfront deposit. Our legal escrow desk manages the paperwork, inspection, and title conveyance.
+            <p className="text-xs text-slate-500 mt-0.5">
+              Found a listing on Zillow, Realtor, or AutoTrader? Paste the URL and fund a 20% deposit with up to a 5-year plan.
             </p>
           </div>
-
-          <button
-            onClick={() => {
-              setCustomSuccess(false);
-              setCustomModalOpen(true);
-            }}
-            className="px-6 py-3.5 rounded-2xl bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 shrink-0 group active:scale-95"
-          >
-            <span>Paste Listing Link</span>
-            <ArrowRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
-          </button>
         </div>
+        <button
+          onClick={() => {
+            setCustomSuccess(false);
+            setCustomModalOpen(true);
+          }}
+          className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+        >
+          <span>Paste Listing Link</span>
+          <ArrowRight size={14} />
+        </button>
       </div>
 
       {/* ── UNIFIED CATEGORY TABS & SEARCH FILTERS ───────────────────────── */}
@@ -217,7 +222,7 @@ export default function Properties() {
         </div>
       ) : (
         <div className="space-y-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
             {paginatedProperties.map((p) => (
               <PropertyCard
                 key={p.id}

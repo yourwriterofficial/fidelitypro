@@ -4,9 +4,10 @@ import { useAuthStore } from '../../store/authStore';
 import { toast } from 'sonner';
 import {
   CheckCircle, XCircle, Clock, X, Image as ImageIcon,
-  ExternalLink, RefreshCw, DollarSign
+  ExternalLink, RefreshCw
 } from 'lucide-react';
 import { notifyUser } from '../../lib/notify';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface Deposit {
   id: string;
@@ -154,32 +155,33 @@ export default function AdminDeposits() {
 
   return (
     <div className="space-y-6 pb-12">
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 flex items-center gap-2">
-            <DollarSign className="text-brand" size={28} /> Deposit Verification Queue
-          </h1>
-          <p className="text-sm text-gray-500 mt-0.5">Inspect user transfer payment screenshots and credit wallet balances.</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={fetchDeposits}
-            className="p-2.5 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition text-gray-600"
-            title="Refresh"
-          >
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-          </button>
-          {['all', 'pending', 'confirmed', 'failed'].map((s) => (
+      <AdminPageHeader
+        eyebrow="Treasury & Funding"
+        title="Deposit Verification Queue"
+        subtitle="Inspect user transfer payment screenshots and credit wallet balances."
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
             <button
-              key={s}
-              onClick={() => setFilter(s)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold capitalize transition ${filter === s ? 'bg-brand text-white shadow-sm' : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+              onClick={fetchDeposits}
+              className="p-2 bg-white/15 border border-white/20 rounded-xl hover:bg-white/25 transition text-white backdrop-blur-sm"
+              title="Refresh"
             >
-              {s}
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             </button>
-          ))}
-        </div>
-      </div>
+            <div className="flex gap-1 bg-white/10 p-1 rounded-xl backdrop-blur-sm">
+              {['all', 'pending', 'confirmed', 'failed'].map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setFilter(s)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition ${filter === s ? 'bg-white text-emerald-900 shadow-sm' : 'text-emerald-100 hover:bg-white/10'}`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        }
+      />
 
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
         {loading ? (

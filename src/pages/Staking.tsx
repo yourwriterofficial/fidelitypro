@@ -47,8 +47,11 @@ export default function Staking() {
       .order('lock_days', { ascending: true });
     if (error) toast.error('Failed to load staking products');
     else {
-      setProducts(data || []);
-      if (data?.length) setCalcProduct(data[0]);
+      const sorted = [...(data || [])].sort(
+        (a: any, b: any) => (a.lock_days - b.lock_days) || (a.min_amount - b.min_amount)
+      );
+      setProducts(sorted);
+      if (sorted.length) setCalcProduct(sorted[0]);
     }
     setLoading(false);
   };
@@ -228,28 +231,32 @@ export default function Staking() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-12 space-y-8">
-      {/* Header Banner */}
-      <div className="bg-white rounded-3xl border border-gray-200/90 p-6 sm:p-7 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div>
-          <span className="text-[11px] font-bold text-brand uppercase tracking-wider block mb-1">
-            Fixed Income Certificates
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-            Locked Savings & Staking
+      {/* Executive Staking Hero */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 text-white p-4 sm:p-6 shadow-md border border-emerald-600/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5">
+        <div className="space-y-1.5 sm:space-y-2 max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-100 font-medium">
+            <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-white">
+              Fixed Income Certificates
+            </span>
+            <span className="text-emerald-200/60">·</span>
+            <span className="text-emerald-50">{activeStakes.length} active lock{activeStakes.length === 1 ? '' : 's'}</span>
+          </div>
+          <h1 className="text-xl sm:text-3xl font-bold text-white tracking-tight">
+            Locked Savings &amp; Staking
           </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">
+          <p className="text-xs sm:text-sm text-emerald-50/90">
             Commit capital for set terms. Earn fixed compounding APY with 100% guaranteed principal return.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="bg-gray-50 border border-gray-200/80 rounded-2xl px-4 py-2 text-right">
-            <span className="text-[10px] text-gray-400 uppercase font-bold block">Available Wallet</span>
-            <span className="text-base font-extrabold text-brand tabular-nums">{fmt(profile?.wallet_balance || 0)}</span>
+          <div className="bg-white/15 border border-white/20 rounded-xl px-4 py-2 text-right backdrop-blur-xs">
+            <span className="text-[10px] text-emerald-100 uppercase font-semibold block">Available Wallet</span>
+            <span className="text-base font-bold text-white tabular-nums">{fmt(profile?.wallet_balance || 0)}</span>
           </div>
           <button
             onClick={() => setShowCalc(!showCalc)}
-            className="flex items-center gap-2 bg-gray-900 hover:bg-brand text-white font-bold text-xs px-4 py-3 rounded-2xl transition shadow-sm"
+            className="flex items-center gap-2 bg-white hover:bg-emerald-50 text-[#00674F] font-semibold text-xs px-4 py-3 rounded-xl transition shadow-sm"
           >
             <Calculator size={15} /> Calculate APY
           </button>
@@ -329,31 +336,31 @@ export default function Staking() {
             </div>
 
             {calcResult && (
-              <div className="bg-gray-900 text-white rounded-2xl p-6 flex flex-col justify-between">
+              <div className="bg-emerald-50/70 text-slate-900 border border-emerald-200/80 rounded-2xl p-6 flex flex-col justify-between">
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 block">Total at Maturity</span>
-                  <p className="text-3xl sm:text-4xl font-extrabold text-emerald-400 tabular-nums mt-1">{fmt(calcResult.total)}</p>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-700 block">Total at Maturity</span>
+                  <p className="text-3xl sm:text-4xl font-extrabold text-brand tabular-nums mt-1">{fmt(calcResult.total)}</p>
                   
-                  <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-gray-800 text-xs">
+                  <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-emerald-200/60 text-xs">
                     <div>
-                      <span className="text-gray-400 block">Net Interest</span>
-                      <span className="font-bold text-emerald-400 text-sm">+{fmt(calcResult.interest)}</span>
+                      <span className="text-slate-500 block">Net Interest</span>
+                      <span className="font-bold text-emerald-700 text-sm">+{fmt(calcResult.interest)}</span>
                     </div>
                     <div>
-                      <span className="text-gray-400 block">Daily Earned</span>
-                      <span className="font-bold text-white text-sm">+{fmt(calcResult.dailyInterest)}/day</span>
+                      <span className="text-slate-500 block">Daily Earned</span>
+                      <span className="font-bold text-slate-900 text-sm">+{fmt(calcResult.dailyInterest)}/day</span>
                     </div>
                     <div>
-                      <span className="text-gray-400 block">Lock Duration</span>
-                      <span className="font-bold text-white">{calcProduct?.lock_days} Days</span>
+                      <span className="text-slate-500 block">Lock Duration</span>
+                      <span className="font-bold text-slate-900">{calcProduct?.lock_days} Days</span>
                     </div>
                     <div>
-                      <span className="text-gray-400 block">Fixed APY</span>
-                      <span className="font-bold text-brand-light">{calcProduct?.apy}% APY</span>
+                      <span className="text-slate-500 block">Fixed APY</span>
+                      <span className="font-bold text-brand">{calcProduct?.apy}% APY</span>
                     </div>
                   </div>
                 </div>
-                <p className="text-[10px] text-gray-500 mt-4">
+                <p className="text-[10px] text-slate-500 mt-4">
                   * Note: Early liquidation incurs a {calcProduct?.early_withdrawal_penalty}% penalty fee on principal.
                 </p>
               </div>
@@ -461,54 +468,54 @@ export default function Staking() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
           {products.map((p) => {
             const minMaturity = p.min_amount * (1 + (p.apy / 100) * (p.lock_days / 365));
             return (
               <div
                 key={p.id}
-                className="bg-white rounded-3xl border border-gray-200/80 p-6 shadow-sm hover:shadow-xl hover:border-brand/40 transition-all duration-300 flex flex-col justify-between group"
+                className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between group"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full">
-                      {p.lock_days} Days Lock
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full whitespace-nowrap">
+                      {p.lock_days}d Lock
                     </span>
-                    <span className="text-xs font-medium text-gray-400">Fixed Rate</span>
+                    <span className="text-xs font-medium text-slate-400 whitespace-nowrap">Fixed Rate</span>
                   </div>
 
-                  <h3 className="text-lg font-bold text-gray-900 mt-2">{p.name}</h3>
-                  <div className="my-3">
-                    <span className="text-3xl font-extrabold text-brand tracking-tight">{p.apy}%</span>
-                    <span className="text-xs text-gray-500 ml-1 font-semibold">APY</span>
+                  <h3 className="text-base font-bold text-slate-900 mt-1">{p.name}</h3>
+                  <div className="my-2.5 flex items-baseline gap-1.5">
+                    <span className="text-3xl font-bold text-brand tracking-tight tabular-nums">{p.apy}%</span>
+                    <span className="text-xs text-slate-500 font-semibold">APY</span>
                   </div>
-                  <p className="text-xs text-gray-500 leading-relaxed mb-4">{p.description}</p>
+                  <p className="text-xs text-slate-500 leading-relaxed mb-4 line-clamp-2">{p.description}</p>
 
-                  <div className="space-y-2 text-xs border-t border-gray-100 pt-3">
-                    <div className="flex justify-between py-1 border-b border-gray-50">
-                      <span className="text-gray-400">Minimum Entry</span>
-                      <span className="font-bold text-gray-900">${p.min_amount.toLocaleString()}</span>
+                  <div className="space-y-2 text-xs border-t border-slate-100 pt-3">
+                    <div className="flex justify-between items-center gap-2 py-1 border-b border-slate-50">
+                      <span className="text-slate-500 whitespace-nowrap">Min Entry</span>
+                      <span className="font-semibold text-slate-900 tabular-nums">${p.min_amount.toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between py-1 border-b border-gray-50">
-                      <span className="text-gray-400">Maximum Limit</span>
-                      <span className="font-bold text-gray-900">${p.max_amount ? p.max_amount.toLocaleString() : 'Unlimited'}</span>
+                    <div className="flex justify-between items-center gap-2 py-1 border-b border-slate-50">
+                      <span className="text-slate-500 whitespace-nowrap">Max Limit</span>
+                      <span className="font-semibold text-slate-900 tabular-nums">{p.max_amount ? `$${p.max_amount.toLocaleString()}` : 'Unlimited'}</span>
                     </div>
-                    <div className="flex justify-between py-1 border-b border-gray-50">
-                      <span className="text-gray-400">Early Penalty</span>
-                      <span className="font-semibold text-red-600">{p.early_withdrawal_penalty}%</span>
+                    <div className="flex justify-between items-center gap-2 py-1 border-b border-slate-50">
+                      <span className="text-slate-500 whitespace-nowrap">Early Penalty</span>
+                      <span className="font-semibold text-red-600 tabular-nums">{p.early_withdrawal_penalty}%</span>
                     </div>
-                    <div className="flex justify-between py-1">
-                      <span className="text-gray-400">Min Maturity Return</span>
-                      <span className="font-bold text-emerald-700">{fmt(minMaturity)}</span>
+                    <div className="flex justify-between items-center gap-2 py-1">
+                      <span className="text-slate-500 whitespace-nowrap">Min Return</span>
+                      <span className="font-bold text-emerald-700 tabular-nums">{fmt(minMaturity)}</span>
                     </div>
                   </div>
                 </div>
 
                 <button
                   onClick={() => { setSelectedProduct(p); setModalOpen(true); }}
-                  className="mt-6 w-full bg-gray-900 group-hover:bg-brand text-white font-bold py-3 rounded-2xl text-xs transition shadow-sm flex items-center justify-center gap-2"
+                  className="mt-5 w-full bg-[#00674F] hover:bg-[#005540] text-white font-semibold py-2.5 px-4 rounded-xl text-xs transition shadow-xs flex items-center justify-center gap-2 whitespace-nowrap"
                 >
-                  <Lock size={14} /> Commit to {p.lock_days}d Lock
+                  <Lock size={14} className="shrink-0" /> Commit {p.lock_days}d Lock
                 </button>
               </div>
             );

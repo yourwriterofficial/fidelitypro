@@ -4,18 +4,16 @@ import { useAuthStore } from '../store/authStore';
 import { supabase } from '../lib/supabaseClient';
 import {
   Wallet, TrendingUp, Bell, PieChart, ArrowRight, ArrowUpRight,
-  Layers, Home, ArrowLeftRight, Building, Lock, CheckCircle2
+  Layers, Home, ArrowLeftRight, Building, Lock, CheckCircle2, Plus
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAnnouncements } from '../hooks/useAnnouncements';
 import InactivityBanner from '../components/InactivityBanner';
 
-// ─── Skeleton ──────────────────────────────────────────────────────────────────
 function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse bg-gray-200 rounded-xl ${className}`} />;
+  return <div className={`animate-pulse bg-slate-200/80 rounded-xl ${className}`} />;
 }
 
-// ─── Stat Card ─────────────────────────────────────────────────────────────────
 function StatCard({
   icon, label, value, sub, badge, loading, linkTo,
 }: {
@@ -23,31 +21,31 @@ function StatCard({
   badge?: string; loading?: boolean; linkTo?: string;
 }) {
   const content = (
-    <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm hover:shadow-md transition-all p-5 h-full flex flex-col justify-between group">
+    <div className="bg-white rounded-2xl border border-slate-200/80 hover:border-slate-300 shadow-xs hover:shadow-sm transition-all p-5 h-full flex flex-col justify-between group">
       <div>
         <div className="flex items-center justify-between gap-2 mb-3">
-          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{label}</span>
-          <div className="p-2 rounded-xl bg-gray-50 text-gray-700 border border-gray-100 group-hover:border-gray-200 transition-colors">
+          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{label}</span>
+          <div className="p-2 rounded-xl bg-slate-50 text-slate-700 border border-slate-100 group-hover:bg-emerald-50 group-hover:text-brand group-hover:border-emerald-100 transition-colors">
             {icon}
           </div>
         </div>
         {loading ? (
-          <Skeleton className="h-8 w-28 my-1" />
+          <Skeleton className="h-7 w-28 my-1" />
         ) : (
-          <p className="text-2xl font-extrabold text-gray-900 tracking-tight tabular-nums">{value}</p>
+          <p className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums">{value}</p>
         )}
-        <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-50 text-xs">
-          <span className="text-gray-400 truncate">{sub}</span>
+        <div className="flex items-center justify-between mt-2.5 pt-2.5 border-t border-slate-100 text-xs">
+          <span className="text-slate-500 truncate">{sub}</span>
           {badge && (
-            <span className="font-semibold text-brand bg-brand/10 px-2 py-0.5 rounded-md text-[11px] shrink-0">
+            <span className="font-semibold text-brand bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-full text-[11px] shrink-0">
               {badge}
             </span>
           )}
         </div>
       </div>
       {linkTo && (
-        <div className="mt-3 flex items-center justify-between text-xs font-semibold text-brand group-hover:text-brand-dark transition-colors">
-          <span>Manage Asset</span>
+        <div className="mt-3 flex items-center justify-between text-xs font-semibold text-slate-600 group-hover:text-brand transition-colors">
+          <span>View details</span>
           <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
         </div>
       )}
@@ -57,18 +55,16 @@ function StatCard({
   return linkTo ? <Link to={linkTo} className="block h-full">{content}</Link> : content;
 }
 
-// ─── Custom Tooltip ───────────────────────────────────────────────────────────
 function CustomTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-gray-900 text-white border border-gray-800 shadow-xl rounded-xl p-3 text-xs">
-      <p className="font-medium text-gray-400 mb-1">{label}</p>
-      <p className="text-sm font-bold text-emerald-400">${Number(payload[0].value).toLocaleString()}</p>
+    <div className="bg-slate-900 text-white border border-slate-800 shadow-xl rounded-xl p-3 text-xs">
+      <p className="font-medium text-slate-400 mb-1">{label}</p>
+      <p className="text-sm font-bold text-emerald-400 tabular-nums">${Number(payload[0].value).toLocaleString()}</p>
     </div>
   );
 }
 
-// ─── Main Component ───────────────────────────────────────────────────────────
 export default function Dashboard() {
   const { profile, refreshProfile, isImpersonating } = useAuthStore();
   const { data: announcements = [] } = useAnnouncements();
@@ -88,28 +84,24 @@ export default function Dashboard() {
     if (!profile) return;
     setLoading(true);
     try {
-      // 1. Orders / Investments
       const { data: orders } = await supabase
         .from('orders').select('*').eq('user_id', profile.id).eq('status', 'active');
       setInvestments(orders || []);
       const invested = orders?.reduce((sum, inv) => sum + inv.amount, 0) || 0;
       setTotalInvested(invested);
 
-      // 2. Staking
       const { data: staking } = await supabase
         .from('staking_orders').select('*').eq('user_id', profile.id).eq('status', 'active');
       setStakingOrders(staking || []);
       const stakingSum = staking?.reduce((s, o) => s + o.amount, 0) || 0;
       setStakingTotal(stakingSum);
 
-      // 3. Properties
       const { data: props } = await supabase
         .from('property_investments').select('*, property:property_id(*)').eq('user_id', profile.id).eq('status', 'active');
       setPropertyInvestments(props || []);
       const propSum = props?.reduce((s, p) => s + p.amount_paid, 0) || 0;
       setPropertyTotal(propSum);
 
-      // 4. P2P Trades count
       try {
         const { count } = await supabase
           .from('p2p_orders').select('*', { count: 'exact', head: true })
@@ -119,11 +111,9 @@ export default function Dashboard() {
         setP2pCount(0);
       }
 
-      // Net Asset Value
       const wallet = profile.wallet_balance || 0;
       setTotalPortfolio(wallet + invested + stakingSum + propSum);
 
-      // Chart transactions
       const { data: transactions } = await supabase
         .from('transactions').select('amount, created_at')
         .eq('user_id', profile.id).order('created_at', { ascending: true }).limit(30);
@@ -163,12 +153,14 @@ export default function Dashboard() {
   }, [profile?.id]);
 
   const fmt = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
+  const activePositionsCount = propertyInvestments.length + stakingOrders.length + investments.length;
 
   if (!profile) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)}
+        <Skeleton className="h-44 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-32" />)}
         </div>
       </div>
     );
@@ -178,7 +170,6 @@ export default function Dashboard() {
     <div className="space-y-6 pb-12">
       <InactivityBanner />
 
-      {/* Impersonation banner */}
       {isImpersonating && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between text-xs text-amber-900 font-medium">
           <span>Viewing as <strong>{profile.email}</strong></span>
@@ -186,70 +177,95 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Announcements */}
       {announcements.length > 0 && (
-        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-4 space-y-2">
-          <h2 className="text-xs font-bold text-gray-700 flex items-center gap-1.5 uppercase tracking-wider">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-2">
+          <h2 className="text-xs font-bold text-slate-700 flex items-center gap-1.5 uppercase tracking-wider">
             <Bell size={14} className="text-amber-500" /> Platform Notices
           </h2>
           <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
             {announcements.map((a) => (
-              <div key={a.id} className={`p-3 rounded-xl text-xs ${a.is_pinned ? 'bg-amber-50/70 border border-amber-200/70' : 'bg-gray-50 border border-gray-100'}`}>
-                <p className="font-bold text-gray-900">{a.title}</p>
-                <p className="text-gray-600 mt-0.5 leading-relaxed">{a.content}</p>
+              <div key={a.id} className={`p-3 rounded-xl text-xs ${a.is_pinned ? 'bg-amber-50/70 border border-amber-200/70' : 'bg-slate-50 border border-slate-100'}`}>
+                <p className="font-bold text-slate-900">{a.title}</p>
+                <p className="text-slate-600 mt-0.5 leading-relaxed">{a.content}</p>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* Header Banner */}
-      <div className="bg-white border border-gray-200/90 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div>
-          <span className="text-[11px] font-bold text-brand uppercase tracking-wider block mb-1">
-            Institutional Portfolio Hub
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-            Portfolio Overview
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">
-            Manage real estate equity, locked savings, P2P liquidity, and daily ROI allocations.
-          </p>
-        </div>
+      {/* Executive Portfolio Hero */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 text-white p-4 sm:p-6 shadow-md border border-emerald-600/30">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6">
+          <div className="space-y-2 sm:space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-100 font-medium">
+              <span>Welcome back, {profile.name?.split(' ')[0] || 'Investor'}</span>
+              {profile.username && (
+                <span className="px-2 py-0.5 rounded-full bg-white/15 text-white text-[11px]">
+                  @{profile.username}
+                </span>
+              )}
+              <span className="text-emerald-200/60">·</span>
+              <span className="text-emerald-50">{activePositionsCount} active position{activePositionsCount === 1 ? '' : 's'}</span>
+            </div>
 
-        {/* 4 Action Shortcuts */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <Link
-            to="/app/properties"
-            className="flex items-center justify-center gap-2 bg-amber-50 hover:bg-amber-100/80 text-amber-800 border border-amber-200 font-bold px-3.5 py-2.5 rounded-xl text-xs transition"
-          >
-            <Home size={14} /> Properties
-          </Link>
-          <Link
-            to="/app/staking"
-            className="flex items-center justify-center gap-2 bg-indigo-50 hover:bg-indigo-100/80 text-indigo-800 border border-indigo-200 font-bold px-3.5 py-2.5 rounded-xl text-xs transition"
-          >
-            <Layers size={14} /> Staking
-          </Link>
-          <Link
-            to="/app/p2p"
-            className="flex items-center justify-center gap-2 bg-teal-50 hover:bg-teal-100/80 text-teal-800 border border-teal-200 font-bold px-3.5 py-2.5 rounded-xl text-xs transition"
-          >
-            <ArrowLeftRight size={14} /> P2P Desk
-          </Link>
-          <Link
-            to="/app/invest"
-            className="flex items-center justify-center gap-2 bg-brand hover:bg-brand-dark text-white font-bold px-3.5 py-2.5 rounded-xl text-xs transition shadow-sm"
-          >
-            <TrendingUp size={14} /> ROI Plans
-          </Link>
+            <div>
+              <p className="text-[11px] uppercase tracking-wider text-emerald-100/80 font-semibold">
+                Total Portfolio Value
+              </p>
+              {loading ? (
+                <div className="h-10 w-44 bg-white/15 rounded-xl animate-pulse mt-1" />
+              ) : (
+                <div className="flex items-baseline gap-2.5 mt-0.5 sm:mt-1 flex-wrap">
+                  <h1 className="text-2xl sm:text-4xl font-bold tracking-tight tabular-nums text-white">
+                    {fmt(totalPortfolio)}
+                  </h1>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-white bg-white/15 border border-white/20 px-2.5 py-0.5 rounded-full">
+                    <Wallet size={12} /> Liquid: {fmt(profile.wallet_balance || 0)}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/app/wallet"
+              className="inline-flex items-center gap-1.5 bg-white hover:bg-emerald-50 text-[#00674F] font-semibold px-4 py-2.5 rounded-xl text-xs transition shadow-sm"
+            >
+              <Plus size={14} /> Deposit / Wallet
+            </Link>
+            <Link
+              to="/app/invest"
+              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 text-white border border-white/15 font-semibold px-3.5 py-2.5 rounded-xl text-xs transition"
+            >
+              <TrendingUp size={14} /> ROI Plans
+            </Link>
+            <Link
+              to="/app/properties"
+              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 text-white border border-white/15 font-semibold px-3.5 py-2.5 rounded-xl text-xs transition"
+            >
+              <Home size={14} /> Properties
+            </Link>
+            <Link
+              to="/app/staking"
+              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 text-white border border-white/15 font-semibold px-3.5 py-2.5 rounded-xl text-xs transition"
+            >
+              <Layers size={14} /> Staking
+            </Link>
+            <Link
+              to="/app/p2p"
+              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 text-white border border-white/15 font-semibold px-3.5 py-2.5 rounded-xl text-xs transition"
+            >
+              <ArrowLeftRight size={14} /> P2P
+            </Link>
+          </div>
         </div>
       </div>
 
-      {/* 4 Stat Cards */}
+      {/* 4 KPI Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          icon={<PieChart size={18} className="text-gray-700" />}
+          icon={<PieChart size={17} />}
           label="Total Portfolio NAV"
           value={fmt(totalPortfolio)}
           sub="Combined balance"
@@ -258,8 +274,8 @@ export default function Dashboard() {
           linkTo="/app/my-portfolio"
         />
         <StatCard
-          icon={<Home size={18} className="text-amber-700" />}
-          label="Real Estate Properties"
+          icon={<Home size={17} />}
+          label="Real Estate"
           value={fmt(propertyTotal)}
           sub={`${propertyInvestments.length} fractional deeds`}
           badge="9–14% Yield"
@@ -267,8 +283,8 @@ export default function Dashboard() {
           linkTo="/app/properties"
         />
         <StatCard
-          icon={<Layers size={18} className="text-indigo-700" />}
-          label="Locked Savings (Staking)"
+          icon={<Layers size={17} />}
+          label="Locked Savings"
           value={fmt(stakingTotal)}
           sub={`${stakingOrders.length} active locks`}
           badge="Up to 18% APY"
@@ -276,114 +292,26 @@ export default function Dashboard() {
           linkTo="/app/staking"
         />
         <StatCard
-          icon={<Wallet size={18} className="text-teal-700" />}
-          label="Liquid Wallet Balance"
+          icon={<Wallet size={17} />}
+          label="Liquid Wallet"
           value={fmt(profile.wallet_balance || 0)}
-          sub={`${p2pCount} P2P orders available`}
+          sub={`${p2pCount} P2P orders`}
           badge="Instant"
           loading={loading}
           linkTo="/app/wallet"
         />
       </div>
 
-      {/* Featured Portals (Properties, Staking, P2P) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {/* Real Estate Property */}
-        <div className="bg-white rounded-3xl border border-gray-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-amber-300 transition-colors">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-3 bg-amber-50 text-amber-700 rounded-2xl border border-amber-100">
-                <Building size={20} />
-              </div>
-              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200/60">
-                Fractional Ownership
-              </span>
-            </div>
-            <h3 className="text-base font-bold text-gray-900">Real Estate Property Portfolio</h3>
-            <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
-              Invest in legally deeded commercial & residential assets from $500. Receive monthly rental yield distributions.
-            </p>
-            <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between text-xs">
-              <span className="text-gray-400">Target Annual Yield</span>
-              <span className="font-bold text-amber-700">9.0% – 14.5%</span>
-            </div>
-          </div>
-          <Link
-            to="/app/properties"
-            className="mt-5 w-full inline-flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs py-3 rounded-xl transition"
-          >
-            Explore Real Estate <ArrowRight size={13} />
-          </Link>
-        </div>
-
-        {/* Locked Staking */}
-        <div className="bg-white rounded-3xl border border-gray-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-indigo-300 transition-colors">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-3 bg-indigo-50 text-indigo-700 rounded-2xl border border-indigo-100">
-                <Lock size={20} />
-              </div>
-              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200/60">
-                Guaranteed Principal
-              </span>
-            </div>
-            <h3 className="text-base font-bold text-gray-900">Locked Savings & Fixed APY</h3>
-            <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
-              Commit capital for fixed terms (7–365 days). Earn fixed daily compound yield with 100% principal return at maturity.
-            </p>
-            <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between text-xs">
-              <span className="text-gray-400">Lock Terms</span>
-              <span className="font-bold text-indigo-700">7 to 365 Days</span>
-            </div>
-          </div>
-          <Link
-            to="/app/staking"
-            className="mt-5 w-full inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs py-3 rounded-xl transition"
-          >
-            Open Locked Savings <ArrowRight size={13} />
-          </Link>
-        </div>
-
-        {/* P2P Escrow Exchange */}
-        <div className="bg-white rounded-3xl border border-gray-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-teal-300 transition-colors">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-3 bg-teal-50 text-teal-700 rounded-2xl border border-teal-100">
-                <ArrowLeftRight size={20} />
-              </div>
-              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200/60">
-                0% Exchange Fee
-              </span>
-            </div>
-            <h3 className="text-base font-bold text-gray-900">P2P Escrow Marketplace</h3>
-            <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
-              Trade USDT and fiat currencies directly with verified investors worldwide at custom exchange rates.
-            </p>
-            <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between text-xs">
-              <span className="text-gray-400">Escrow Guarantee</span>
-              <span className="font-bold text-teal-700">Automated Protection</span>
-            </div>
-          </div>
-          <Link
-            to="/app/p2p"
-            className="mt-5 w-full inline-flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs py-3 rounded-xl transition"
-          >
-            Trade P2P Now <ArrowRight size={13} />
-          </Link>
-        </div>
-      </div>
-
       {/* Chart + Asset Allocation */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Chart */}
-        <div className="lg:col-span-2 bg-white rounded-3xl border border-gray-200/80 shadow-sm p-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6">
           <div className="flex items-center justify-between mb-5">
             <div>
-              <h2 className="font-bold text-gray-900 text-base">Portfolio Performance</h2>
-              <p className="text-xs text-gray-400 mt-0.5">7-day transaction and asset trend</p>
+              <h2 className="font-bold text-slate-900 text-base">Portfolio Performance</h2>
+              <p className="text-xs text-slate-400 mt-0.5">7-day transaction and asset trend</p>
             </div>
-            <span className="text-xs font-semibold bg-gray-50 text-brand border border-gray-200 px-3 py-1 rounded-full flex items-center gap-1">
-              <ArrowUpRight size={12} /> Live Settlement
+            <span className="text-xs font-semibold bg-emerald-50 text-brand border border-emerald-100 px-3 py-1 rounded-full flex items-center gap-1">
+              <ArrowUpRight size={12} /> Live
             </span>
           </div>
           {loading ? (
@@ -393,13 +321,13 @@ export default function Dashboard() {
               <AreaChart data={chartData} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="brandGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#00674F" stopOpacity={0.25} />
+                    <stop offset="5%" stopColor="#00674F" stopOpacity={0.22} />
                     <stop offset="95%" stopColor="#00674F" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-                <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
-                <YAxis tickFormatter={v => `$${v}`} tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                <YAxis tickFormatter={v => `$${v}`} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                 <Tooltip content={<CustomTooltip />} />
                 <Area type="monotone" dataKey="value" stroke="#00674F" strokeWidth={2.5} fill="url(#brandGrad)" dot={false} />
               </AreaChart>
@@ -407,31 +335,30 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Asset Breakdown */}
-        <div className="bg-white rounded-3xl border border-gray-200/80 shadow-sm p-6 flex flex-col justify-between">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 flex flex-col justify-between">
           <div>
-            <h2 className="font-bold text-gray-900 text-base mb-1">Asset Allocation</h2>
-            <p className="text-xs text-gray-400 mb-5">Distribution across asset categories</p>
+            <h2 className="font-bold text-slate-900 text-base mb-1">Asset Allocation</h2>
+            <p className="text-xs text-slate-400 mb-5">Distribution across categories</p>
             <div className="space-y-3.5">
               {[
-                { label: 'Real Estate Properties', value: propertyTotal, color: 'bg-amber-500' },
-                { label: 'Locked Savings (Staking)', value: stakingTotal, color: 'bg-indigo-500' },
-                { label: 'Investment ROI Plans', value: totalInvested, color: 'bg-brand' },
-                { label: 'Liquid Wallet Balance', value: profile.wallet_balance || 0, color: 'bg-teal-500' },
+                { label: 'Real Estate', value: propertyTotal, color: 'bg-amber-500' },
+                { label: 'Locked Savings', value: stakingTotal, color: 'bg-indigo-500' },
+                { label: 'ROI Plans', value: totalInvested, color: 'bg-brand' },
+                { label: 'Liquid Wallet', value: profile.wallet_balance || 0, color: 'bg-teal-500' },
               ].map(({ label, value, color }) => {
                 const pct = totalPortfolio > 0 ? ((value / totalPortfolio) * 100).toFixed(1) : '0';
                 return (
                   <div key={label}>
                     <div className="flex justify-between items-center mb-1 text-xs">
-                      <span className="text-gray-600 flex items-center gap-1.5">
+                      <span className="text-slate-600 flex items-center gap-1.5">
                         <span className={`w-2 h-2 rounded-full ${color}`} /> {label}
                       </span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-gray-900">{fmt(value)}</span>
-                        <span className="text-[10px] text-gray-400 font-medium w-8 text-right">{pct}%</span>
+                      <div className="flex items-center gap-2 tabular-nums">
+                        <span className="font-semibold text-slate-900">{fmt(value)}</span>
+                        <span className="text-[10px] text-slate-400 font-medium w-9 text-right">{pct}%</span>
                       </div>
                     </div>
-                    <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                       <div className={`h-full ${color} rounded-full transition-all duration-700`} style={{ width: `${pct}%` }} />
                     </div>
                   </div>
@@ -439,29 +366,77 @@ export default function Dashboard() {
               })}
             </div>
           </div>
-          <div className="pt-4 mt-4 border-t border-gray-100 flex justify-between items-center">
-            <span className="font-bold text-gray-900 text-sm">Total Assets</span>
-            <span className="font-extrabold text-brand text-base">{fmt(totalPortfolio)}</span>
+          <div className="pt-4 mt-4 border-t border-slate-100 flex justify-between items-center">
+            <span className="font-semibold text-slate-700 text-sm">Total Assets</span>
+            <span className="font-bold text-brand text-base tabular-nums">{fmt(totalPortfolio)}</span>
           </div>
         </div>
       </div>
 
-      {/* Active Holdings Table */}
-      <div className="bg-white rounded-3xl border border-gray-200/80 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-bold text-gray-900 text-base">Active Positions & Holdings</h2>
-            <p className="text-xs text-gray-400">All live holdings across portfolio categories</p>
+      {/* Compact Investment Portals */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Link
+          to="/app/properties"
+          className="bg-white rounded-2xl border border-slate-200/80 hover:border-slate-300 p-5 shadow-xs hover:shadow-sm transition flex items-start justify-between gap-4 group"
+        >
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700">
+              <Building size={15} /> Real Estate Portfolio
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Fractional deeds from $500 with 9.0% – 14.5% target annual rental yield.
+            </p>
           </div>
-          <div className="flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl text-xs font-semibold">
+          <ArrowRight size={15} className="text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition shrink-0 mt-1" />
+        </Link>
+
+        <Link
+          to="/app/staking"
+          className="bg-white rounded-2xl border border-slate-200/80 hover:border-slate-300 p-5 shadow-xs hover:shadow-sm transition flex items-start justify-between gap-4 group"
+        >
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
+              <Lock size={15} /> Locked Savings &amp; APY
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Fixed 7–365 day locks with daily compound yield and principal return at maturity.
+            </p>
+          </div>
+          <ArrowRight size={15} className="text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition shrink-0 mt-1" />
+        </Link>
+
+        <Link
+          to="/app/p2p"
+          className="bg-white rounded-2xl border border-slate-200/80 hover:border-slate-300 p-5 shadow-xs hover:shadow-sm transition flex items-start justify-between gap-4 group"
+        >
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700">
+              <ArrowLeftRight size={15} /> P2P Escrow Desk
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Trade USDT and fiat directly with verified investors at 0% exchange fee.
+            </p>
+          </div>
+          <ArrowRight size={15} className="text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition shrink-0 mt-1" />
+        </Link>
+      </div>
+
+      {/* Active Holdings Table */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-slate-900 text-base">Active Positions &amp; Holdings</h2>
+            <p className="text-xs text-slate-400">All live holdings across portfolio categories</p>
+          </div>
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
             {(['all', 'properties', 'staking', 'investments'] as const).map(tab => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 className={`px-3 py-1.5 rounded-lg transition-all capitalize ${
                   activeTab === tab
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-800'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 {tab}
@@ -478,20 +453,19 @@ export default function Dashboard() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-gray-50/80">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Asset / Name</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Category</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Position Value</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Yield Rate</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Action</th>
+                <tr className="bg-slate-50/80">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Asset</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Value</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Yield</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                  <th className="text-right px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
-                {/* Properties */}
+              <tbody className="divide-y divide-slate-100">
                 {(activeTab === 'all' || activeTab === 'properties') && propertyInvestments.map(p => (
-                  <tr key={p.id} className="hover:bg-gray-50/60 transition-colors">
-                    <td className="px-5 py-3.5 font-medium text-gray-900 flex items-center gap-2">
+                  <tr key={p.id} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="px-5 py-3.5 font-medium text-slate-900 flex items-center gap-2">
                       <Home size={15} className="text-amber-600 shrink-0" />
                       <span>{p.property?.title || 'Real Estate Fractional Share'}</span>
                     </td>
@@ -500,7 +474,7 @@ export default function Dashboard() {
                         Property
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 font-semibold text-gray-900 tabular-nums">{fmt(p.amount_paid)}</td>
+                    <td className="px-5 py-3.5 font-semibold text-slate-900 tabular-nums">{fmt(p.amount_paid)}</td>
                     <td className="px-5 py-3.5 text-amber-700 font-medium">Rental Dividend</td>
                     <td className="px-5 py-3.5">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-brand text-xs font-medium rounded-full">
@@ -515,10 +489,9 @@ export default function Dashboard() {
                   </tr>
                 ))}
 
-                {/* Staking */}
                 {(activeTab === 'all' || activeTab === 'staking') && stakingOrders.map(s => (
-                  <tr key={s.id} className="hover:bg-gray-50/60 transition-colors">
-                    <td className="px-5 py-3.5 font-medium text-gray-900 flex items-center gap-2">
+                  <tr key={s.id} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="px-5 py-3.5 font-medium text-slate-900 flex items-center gap-2">
                       <Layers size={15} className="text-indigo-600 shrink-0" />
                       <span>{s.product_name || `Fixed Lock ${s.lock_days}d`}</span>
                     </td>
@@ -527,7 +500,7 @@ export default function Dashboard() {
                         Locked Savings
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 font-semibold text-gray-900 tabular-nums">{fmt(s.amount)}</td>
+                    <td className="px-5 py-3.5 font-semibold text-slate-900 tabular-nums">{fmt(s.amount)}</td>
                     <td className="px-5 py-3.5 text-indigo-700 font-bold">{s.apy}% APY</td>
                     <td className="px-5 py-3.5">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-brand text-xs font-medium rounded-full">
@@ -542,10 +515,9 @@ export default function Dashboard() {
                   </tr>
                 ))}
 
-                {/* Investments */}
                 {(activeTab === 'all' || activeTab === 'investments') && investments.map(inv => (
-                  <tr key={inv.id} className="hover:bg-gray-50/60 transition-colors">
-                    <td className="px-5 py-3.5 font-medium text-gray-900 flex items-center gap-2">
+                  <tr key={inv.id} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="px-5 py-3.5 font-medium text-slate-900 flex items-center gap-2">
                       <TrendingUp size={15} className="text-brand shrink-0" />
                       <span>{inv.product_name}</span>
                     </td>
@@ -554,7 +526,7 @@ export default function Dashboard() {
                         ROI Plan
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 font-semibold text-gray-900 tabular-nums">{fmt(inv.amount)}</td>
+                    <td className="px-5 py-3.5 font-semibold text-slate-900 tabular-nums">{fmt(inv.amount)}</td>
                     <td className="px-5 py-3.5 text-brand font-bold">{inv.daily_return}% / day</td>
                     <td className="px-5 py-3.5">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-brand text-xs font-medium rounded-full">
@@ -571,17 +543,17 @@ export default function Dashboard() {
 
                 {propertyInvestments.length === 0 && stakingOrders.length === 0 && investments.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="text-center py-12 text-gray-400 text-sm">
-                      <p className="mb-2">No active positions currently active.</p>
-                      <div className="flex justify-center gap-3 mt-3">
+                    <td colSpan={6} className="text-center py-10 text-slate-400 text-sm">
+                      <p className="mb-2">No active positions yet.</p>
+                      <div className="flex flex-wrap justify-center gap-3 mt-2">
                         <Link to="/app/properties" className="text-xs font-semibold text-amber-700 hover:underline">
                           + Browse Real Estate
                         </Link>
-                        <span className="text-gray-300">•</span>
+                        <span className="text-slate-300">•</span>
                         <Link to="/app/staking" className="text-xs font-semibold text-indigo-700 hover:underline">
                           + Staking Locks
                         </Link>
-                        <span className="text-gray-300">•</span>
+                        <span className="text-slate-300">•</span>
                         <Link to="/app/p2p" className="text-xs font-semibold text-teal-700 hover:underline">
                           + P2P Market
                         </Link>

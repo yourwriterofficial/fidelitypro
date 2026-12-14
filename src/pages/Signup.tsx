@@ -7,7 +7,7 @@ import { notifyAdminsWithEmail } from '../lib/notify';
 import { useAuthStore } from '../store/authStore';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export default function Signup() {
   const navigate = useNavigate();
@@ -60,13 +60,16 @@ export default function Signup() {
       let errorMessage = '';
 
       try {
+        const signupHeaders: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY,
+        };
+        if (SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.startsWith('sb_')) {
+          signupHeaders['Authorization'] = `Bearer ${SUPABASE_ANON_KEY}`;
+        }
         const response = await fetch(`${SUPABASE_URL}/functions/v1/signup`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': SUPABASE_ANON_KEY,
-            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-          },
+          headers: signupHeaders,
           body: JSON.stringify({
             email: cleanEmail,
             password,

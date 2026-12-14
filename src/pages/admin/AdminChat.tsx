@@ -562,7 +562,7 @@ export default function AdminChat() {
     <div className="h-[calc(100dvh-170px)] md:h-[calc(100dvh-120px)] mb-16 md:mb-0 bg-white border border-gray-100 shadow-sm rounded-2xl flex overflow-hidden">
       
       {/* Thread list (Left panel) */}
-      <div className={`w-full md:w-80 border-r border-gray-100 flex flex-col shrink-0 ${activeUserId && 'hidden md:flex'}`}>
+      <div className={`w-full md:w-64 lg:w-72 border-r border-gray-100 flex flex-col shrink-0 ${activeUserId && 'hidden md:flex'}`}>
         <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
           <h2 className="font-bold text-gray-900 text-sm flex items-center gap-2">
             <Users size={16} /> Active Conversations
@@ -693,47 +693,47 @@ export default function AdminChat() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 {activeUser.assigned_admin_id === profile?.id ? (
                   <button
                     type="button"
                     onClick={handleClaimToggle}
-                    className="hidden sm:inline-flex items-center gap-1 bg-blue-50 text-blue-650 hover:bg-blue-100 border border-blue-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition whitespace-nowrap"
                   >
-                    <Check size={13} /> Claimed by Me (Release)
+                    <Check size={13} /> <span className="hidden xl:inline">Claimed by Me (Release)</span><span className="xl:hidden">Claimed</span>
                   </button>
                 ) : activeUser.assigned_admin_id ? (
-                  <span className="hidden sm:inline-block text-xs text-gray-400 border bg-gray-50 border-gray-200 px-3 py-1.5 rounded-lg font-semibold cursor-not-allowed select-none whitespace-nowrap">
+                  <span className="hidden sm:inline-block text-xs text-gray-400 border bg-gray-50 border-gray-200 px-2.5 py-1.5 rounded-lg font-semibold cursor-not-allowed select-none whitespace-nowrap">
                     Assigned
                   </span>
                 ) : (
                   <button
                     type="button"
                     onClick={handleClaimToggle}
-                    className="hidden sm:inline-flex items-center gap-1 bg-brand text-white hover:bg-brand-dark text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm transition whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1 bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold px-2.5 py-1.5 rounded-lg shadow-sm transition whitespace-nowrap"
                   >
-                    Claim Conversation
+                    <span className="hidden xl:inline">Claim Conversation</span><span className="xl:hidden">Claim</span>
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={() => setShowUserDetails(!showUserDetails)}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 shrink-0 shadow-xs ${
+                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 shrink-0 shadow-xs ${
                     showUserDetails 
-                      ? 'bg-brand text-white border-brand shadow-brand/20' 
+                      ? 'bg-emerald-600 text-white border-emerald-600' 
                       : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                   }`}
                   title="View user details"
                 >
                   <User size={13} />
-                  <span>{showUserDetails ? 'Hide Details' : 'User Details'}</span>
+                  <span className="hidden lg:inline">{showUserDetails ? 'Hide Details' : 'Details'}</span>
                 </button>
               </div>
             </div>
 
             {/* Messages Scroll Area */}
-            <div className="flex-1 overflow-y-auto overscroll-contain p-4 md:p-6 space-y-4">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-4 md:p-6 space-y-3 bg-[#efeae2]">
               {loadingMessages ? (
                 <div className="flex flex-col items-center justify-center h-full gap-2">
                   <RefreshCw size={18} className="animate-spin text-gray-400" />
@@ -775,22 +775,22 @@ export default function AdminChat() {
                             <Trash2 size={13} />
                           </button>
                         )}
-                        <div className={`max-w-[85%] md:max-w-[75%] min-w-[70px] rounded-2xl px-4 py-3 text-sm shadow-sm relative break-words whitespace-pre-wrap ${
+                        <div className={`max-w-[85%] md:max-w-[72%] min-w-[85px] rounded-xl px-3.5 py-2 text-sm shadow-xs relative break-words whitespace-pre-wrap ${
                           isMe 
-                            ? 'bg-gradient-to-br from-brand to-indigo-600 text-white rounded-tr-none border border-brand/5 shadow-brand/10' 
-                            : 'bg-white text-slate-800 rounded-tl-none border border-slate-100/85 shadow-slate-105'
+                            ? 'bg-[#d9fdd3] text-slate-900 rounded-tr-none' 
+                            : 'bg-white text-slate-900 rounded-tl-none'
                         }`}>
                           {isFromCustomer && (
-                            <div className="flex items-center gap-1 mb-1">
-                              <span className="text-[10px] font-bold text-slate-500">
+                            <div className="flex items-center gap-1 mb-0.5">
+                              <span className="text-[11px] font-bold text-slate-600">
                                 {activeUser?.name || 'Customer'}
                               </span>
                             </div>
                           )}
                           {isFromSupport && (
-                            <div className="flex items-center gap-1 mb-1">
-                              <span className="text-[10px] font-extrabold text-blue-200">RPM Support</span>
-                              <span className="inline-flex items-center justify-center bg-white text-blue-600 rounded-full p-0.5 w-3 h-3 shadow-xs" title="Verified Support Account">
+                            <div className="flex items-center gap-1 mb-0.5">
+                              <span className="text-[11px] font-bold text-[#00a884]">RPM Support</span>
+                              <span className="inline-flex items-center justify-center bg-[#00a884] text-white rounded-full p-0.5 w-3 h-3" title="Verified Support Account">
                                 <svg className="w-2 h-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="5">
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                                 </svg>
@@ -803,20 +803,21 @@ export default function AdminChat() {
                             messageId={msg.id}
                             isMe={isMe}
                             currentUserId={profile?.id}
-                            className="leading-relaxed break-words font-medium"
+                            className="leading-relaxed break-words"
+                            lightBubble={true}
                           />
                           
-                          <div className="flex items-center justify-end gap-1.5 mt-1.5">
-                            <span className={`text-[9px] font-medium tabular-nums ${isMe ? 'text-white/60' : 'text-gray-400'}`}>
+                          <div className="flex items-center justify-end gap-1 mt-1">
+                            <span className="text-[10px] font-medium tabular-nums text-slate-500">
                               {formatMessageTime(msg.created_at)}
                             </span>
                             
                             {isMe && (
                               <span className="shrink-0" title={msg.read ? "Read by user" : "Sent"}>
                                 {msg.read ? (
-                                  <CheckCheck size={13} className="text-emerald-300" />
+                                  <CheckCheck size={14} className="text-[#53bdeb]" />
                                 ) : (
-                                  <Check size={13} className="text-white/40" />
+                                  <Check size={14} className="text-slate-400" />
                                 )}
                               </span>
                             )}
@@ -850,7 +851,7 @@ export default function AdminChat() {
             />
             {/* Input reply form */}
             {/* Textarea: Enter inserts a line break; only the Send button submits. */}
-            <form onSubmit={e => { e.preventDefault(); }} className="p-4 bg-white border-t border-gray-100 flex gap-3 items-end shrink-0">
+            <form onSubmit={e => { e.preventDefault(); }} className="px-4 py-2.5 bg-[#f0f2f5] border-t border-slate-200 flex gap-2.5 items-end shrink-0">
               <textarea
                 rows={1}
                 value={replyText}
@@ -861,14 +862,14 @@ export default function AdminChat() {
                   }
                 }}
                 placeholder="Type your reply..."
-                className="flex-1 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-gray-900 focus:border-transparent outline-none resize-none max-h-40 overflow-y-auto [field-sizing:content]"
+                className="flex-1 bg-white border border-slate-200/80 rounded-xl px-4 py-2.5 text-sm focus:ring-1 focus:ring-[#00a884] outline-none resize-none max-h-40 overflow-y-auto [field-sizing:content]"
                 disabled={sending}
               />
               <button
                 type="button"
                 onClick={handleSendReply}
                 disabled={!replyText.trim() || sending}
-                className="bg-gray-900 hover:bg-gray-800 disabled:bg-gray-200 text-white rounded-xl p-3 transition shadow-sm hover:shadow-md shrink-0 flex items-center justify-center disabled:text-gray-400"
+                className="bg-[#00a884] hover:bg-[#008f72] disabled:bg-slate-300 text-white rounded-full w-10 h-10 transition shrink-0 flex items-center justify-center disabled:text-slate-500"
               >
                 <Send size={16} />
               </button>

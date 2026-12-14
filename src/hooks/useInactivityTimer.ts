@@ -7,29 +7,39 @@ export function useInactivityTimer() {
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [hasInvestment, setHasInvestment] = useState(false);
   const [gracePeriodHours, setGracePeriodHours] = useState(24);
-  // `ready` gates the countdown until we have actually checked whether the user
-  // has an investment. Without this, the very first interval tick fired with the
-  // default `hasInvestment === false` BEFORE the orders lookup resolved, so any
-  // user whose account is older than the grace period (including active
-  // investors) was instantly signed out with the "Inactivity period expired"
-  // error on login. See the second effect — it never runs until the check lands.
   const [ready, setReady] = useState(false);
+
+  const warningEnabled = profile?.deactivation_warning_enabled !== false;
+  const customHours =
+    profile?.deactivation_warning_hours && profile.deactivation_warning_hours > 0
+      ? profile.deactivation_warning_hours
+      : null;
+  const customMessage = profile?.deactivation_warning_message?.trim() || null;
 
   // 1. Load settings + investment status. Only when this resolves do we allow
   //    the countdown/expiry logic to run.
   useEffect(() => {
     if (!user || !profile) return;
+    if (!warningEnabled) {
+      setTimeLeft(null);
+      setReady(true);
+      return;
+    }
+
     let cancelled = false;
     setReady(false);
 
     const fetchSettingsAndCheck = async () => {
-      // Inactivity grace window (hours) from settings
-      const { data } = await supabase
-        .from('settings')
-        .select('value')
-        .eq('key', 'inactivity_hours')
-        .single();
-      if (!cancelled && data) setGracePeriodHours(parseInt(data.value) || 24);
+      if (customHours) {
+        if (!cancelled) setGracePeriodHours(customHours);
+      } else {
+        const { data } = await supabase
+          .from('settings')
+          .select('value')
+          .eq('key', 'inactivity_hours')
+          .single();
+        if (!cancelled && data) setGracePeriodHours(parseInt(data.value) || 24);
+      }
 
       // Does the user have any order/investment? (any status)
       const { data: orders } = await supabase
@@ -45,14 +55,13 @@ export function useInactivityTimer() {
 
     fetchSettingsAndCheck();
     return () => { cancelled = true; };
-  }, [user, profile]);
+  }, [user, profile, warningEnabled, customHours]);
 
   // 2. Run the countdown only once the investment check has completed.
   useEffect(() => {
     if (!user || !profile || !ready) return;
 
-    // Active investors are never subject to the inactivity timer.
-    if (hasInvestment) {
+    if (!warningEnabled || hasInvestment) {
       setTimeLeft(null);
       return;
     }
@@ -61,16 +70,13 @@ export function useInactivityTimer() {
       const createdAt = new Date(profile.created_at);
       const graceMs = gracePeriodHours * 60 * 60 * 1000;
       const remaining = graceMs - (Date.now() - createdAt.getTime());
-      // Expiry no longer logs the user out. We simply stop the countdown at 0;
-      // once expired, useAccountRestriction() limits the account to the Wallet
-      // page until the user tops up. See useAccountRestriction.ts.
       setTimeLeft(remaining <= 0 ? 0 : Math.floor(remaining / 1000));
     };
 
     tick();
     const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [user, profile, ready, hasInvestment, gracePeriodHours]);
+  }, [user, profile, ready, warningEnabled, hasInvestment, gracePeriodHours]);
 
-  return { timeLeft, hasInvestment };
+  return { timeLeft, hasInvestment, warningEnabled, customMessage };
 }

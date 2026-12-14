@@ -407,81 +407,84 @@ export default function WalletPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-8 pb-12">
-      {/* Header Banner */}
-      <div className="bg-white rounded-3xl border border-gray-200/90 p-6 sm:p-7 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div>
-          <span className="text-[11px] font-bold text-brand uppercase tracking-wider block mb-1">
-            Treasury & Settlement Desk
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-            Institutional Wallet
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">
-            Top up liquid capital, request withdrawals, and inspect full transaction history.
-          </p>
+      {/* Executive Treasury & Balance Hero */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 p-4 sm:p-6 text-white shadow-md border border-emerald-600/30 space-y-4 sm:space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-white">
+              Treasury &amp; Settlement Desk
+            </span>
+            <h1 className="text-xl sm:text-3xl font-bold text-white tracking-tight">
+              Institutional Wallet
+            </h1>
+            <p className="text-xs sm:text-sm text-emerald-50/90">
+              Top up liquid capital, request withdrawals, and inspect full transaction history.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/app/p2p"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/15 text-white border border-white/20 hover:bg-white/20 transition"
+            >
+              <ArrowRightLeft size={14} /> P2P OTC Desk ($100k+)
+            </Link>
+
+            <button
+              onClick={handleStatementClick}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/15 text-white border border-white/20 hover:bg-white/20 transition"
+            >
+              <FileText size={14} />
+              <span>Account Statement (5 Pages)</span>
+              {statementRequest?.status === 'approved' && (
+                <span className="bg-white text-[#00674F] text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                  Ready
+                </span>
+              )}
+              {statementRequest?.status === 'pending' && (
+                <span className="bg-amber-400 text-slate-950 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                  Pending
+                </span>
+              )}
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            to="/app/p2p"
-            className="flex items-center gap-2 px-4 py-3 rounded-2xl text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition shadow-sm"
-          >
-            <ArrowRightLeft size={15} /> P2P OTC Desk ($100k+)
-          </Link>
+        <div className="pt-5 border-t border-white/15 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div>
+            <span className="text-[11px] text-emerald-100/80 uppercase tracking-wider font-semibold block">
+              Available Liquid Balance
+            </span>
+            <p className="text-3xl sm:text-4xl font-bold mt-1 tabular-nums text-white tracking-tight">
+              {fmt(profile?.wallet_balance || 0)}
+            </p>
+            <p className="text-xs text-emerald-100 font-medium mt-1.5 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-300" /> Real-time USD Liquidity
+            </p>
+          </div>
 
-          <button
-            onClick={handleStatementClick}
-            className="flex items-center gap-2 px-4 py-3 rounded-2xl text-xs font-bold bg-brand/10 text-brand border border-brand/20 hover:bg-brand/20 transition shadow-sm"
-          >
-            <FileText size={15} />
-            <span>Official Account Statement (5 Pages)</span>
-            {statementRequest?.status === 'approved' && (
-              <span className="bg-emerald-600 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
-                Ready to Print
-              </span>
-            )}
-            {statementRequest?.status === 'pending' && (
-              <span className="bg-amber-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
-                Under Review
-              </span>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Balance Hero Card */}
-      <div className="bg-gray-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <span className="text-xs text-gray-400 uppercase tracking-wider font-bold block">Available Liquid Balance</span>
-          <p className="text-4xl sm:text-5xl font-extrabold mt-2 tabular-nums text-white tracking-tight">
-            {fmt(profile?.wallet_balance || 0)}
-          </p>
-          <p className="text-xs text-emerald-400 font-semibold mt-2 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" /> Real-time USD Liquidity
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          <button
-            onClick={() => setTab('deposit')}
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs font-bold transition-all shadow-sm ${
-              tab === 'deposit'
-                ? 'bg-brand text-white'
-                : 'bg-gray-800 hover:bg-gray-700 text-gray-200'
-            }`}
-          >
-            <ArrowDown size={15} /> Deposit Funds
-          </button>
-          <button
-            onClick={() => setTab('withdraw')}
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs font-bold transition-all shadow-sm ${
-              tab === 'withdraw'
-                ? 'bg-red-600 text-white'
-                : 'bg-gray-800 hover:bg-gray-700 text-gray-200'
-            }`}
-          >
-            <ArrowUp size={15} /> Request Withdrawal
-          </button>
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              onClick={() => setTab('deposit')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition shadow-sm ${
+                tab === 'deposit'
+                  ? 'bg-white text-[#00674F]'
+                  : 'bg-white/15 hover:bg-white/20 text-white border border-white/20'
+              }`}
+            >
+              <ArrowDown size={14} /> Deposit Funds
+            </button>
+            <button
+              onClick={() => setTab('withdraw')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition shadow-sm ${
+                tab === 'withdraw'
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-white/15 hover:bg-white/20 text-white border border-white/20'
+              }`}
+            >
+              <ArrowUp size={14} /> Request Withdrawal
+            </button>
+          </div>
         </div>
       </div>
 
@@ -582,14 +585,14 @@ export default function WalletPage() {
                     </div>
 
                     {/* Institutional Settlement Notice */}
-                    <div className="p-4 bg-slate-900 text-white border border-slate-800 rounded-2xl text-xs space-y-2 mb-4 shadow-sm">
+                    <div className="p-4 bg-amber-50/80 text-amber-950 border border-amber-200 rounded-2xl text-xs space-y-1.5 mb-4">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-md bg-red-500/20 text-red-400 font-bold uppercase tracking-wider text-[10px] border border-red-500/30">
+                        <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold uppercase tracking-wider text-[10px] border border-amber-200">
                           Compliance Notice
                         </span>
-                        <span className="font-bold text-gray-200 text-xs">Settlement Verification</span>
+                        <span className="font-bold text-amber-950 text-xs">Settlement Verification</span>
                       </div>
-                      <p className="text-gray-300 leading-relaxed text-[11px]">
+                      <p className="text-amber-900/90 leading-relaxed text-[11px]">
                         Please complete the transfer from your personal exchange or wallet before submitting. Submitting requests without sending funds is strictly prohibited under AML regulations and results in immediate account termination and permanent blacklisting.
                       </p>
                     </div>

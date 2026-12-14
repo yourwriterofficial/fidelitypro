@@ -14,6 +14,7 @@ import { formatLastSeen as formatLastSeenUtil } from '../../lib/chatDate';
 interface User {
   id: string;
   name: string;
+  username?: string | null;
   email: string;
   wallet_balance: number;
   is_admin: boolean;
@@ -32,6 +33,9 @@ interface User {
   can_translate?: boolean;
   browser_language?: string;
   preferred_translation_lang?: string;
+  deactivation_warning_enabled?: boolean | null;
+  deactivation_warning_hours?: number | null;
+  deactivation_warning_message?: string | null;
 }
 
 interface Investment {
@@ -346,15 +350,18 @@ export default function AdminUsers() {
     setCreatingUser(true);
     try {
       const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-      const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-      
+      const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+      const signupHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+      };
+      if (SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.startsWith('sb_')) {
+        signupHeaders['Authorization'] = `Bearer ${SUPABASE_ANON_KEY}`;
+      }
       const response = await fetch(`${SUPABASE_URL}/functions/v1/signup`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-        },
+        headers: signupHeaders,
         body: JSON.stringify({
           email: newUserEmail,
           password: newUserPassword,
@@ -436,10 +443,30 @@ export default function AdminUsers() {
     }
   };
 
+  const toggleDeactivationWarning = async (userId: string, currentEnabled: boolean, userName: string) => {
+    try {
+      const nextEnabled = !currentEnabled;
+      const { error } = await supabase
+        .from('profiles')
+        .update({ deactivation_warning_enabled: nextEnabled })
+        .eq('id', userId);
+      if (error) throw error;
+      setUsers(prev => prev.map(u => u.id === userId ? { ...u, deactivation_warning_enabled: nextEnabled } : u));
+      if (selectedUser && selectedUser.id === userId) {
+        setSelectedUser({ ...selectedUser, deactivation_warning_enabled: nextEnabled });
+        setEditData(prev => ({ ...prev, deactivation_warning_enabled: nextEnabled }));
+      }
+      toast.success(nextEnabled ? `Deactivation warning enabled for ${userName}` : `Deactivation warning disabled for ${userName}`);
+    } catch (err: any) {
+      toast.error(err.message || 'Could not update deactivation warning (apply latest migration first)');
+    }
+  };
+
   const openUserModal = async (user: User) => {
     setSelectedUser(user);
     setEditData({
       name: user.name,
+      username: user.username || '',
       email: user.email,
       is_admin: user.is_admin,
       banned: user.banned,
@@ -450,6 +477,9 @@ export default function AdminUsers() {
       can_property: user.can_property,
       restriction_reason: user.restriction_reason || '',
       fee_required: user.fee_required || 0,
+      deactivation_warning_enabled: user.deactivation_warning_enabled !== false,
+      deactivation_warning_hours: user.deactivation_warning_hours ?? null,
+      deactivation_warning_message: user.deactivation_warning_message || '',
     });
     setTopupAmount('');
     setDeductAmount('');
@@ -693,11 +723,17 @@ export default function AdminUsers() {
 
   const saveProfile = async () => {
     if (!selectedUser) return;
+    const rawUsername = (editData.username || '').trim().replace(/^@+/, '').toLowerCase();
+    if (rawUsername && !/^[a-z0-9_]{3,24}$/.test(rawUsername)) {
+      toast.error('Username must be 3–24 characters (letters, numbers, underscores only)');
+      return;
+    }
     try {
       const { error } = await supabase
         .from('profiles')
         .update({
           name: editData.name,
+          username: rawUsername || null,
           is_admin: editData.is_admin,
           banned: editData.banned,
           ban_reason: editData.ban_reason,
@@ -707,14 +743,24 @@ export default function AdminUsers() {
           can_property: editData.can_property,
           restriction_reason: editData.restriction_reason,
           fee_required: editData.fee_required,
+          deactivation_warning_enabled: editData.deactivation_warning_enabled !== false,
+          deactivation_warning_hours:
+            editData.deactivation_warning_hours !== null && editData.deactivation_warning_hours !== undefined && Number(editData.deactivation_warning_hours) > 0
+              ? Number(editData.deactivation_warning_hours)
+              : null,
+          deactivation_warning_message: editData.deactivation_warning_message?.trim() || null,
         })
         .eq('id', selectedUser.id);
       if (error) throw error;
       toast.success('Profile updated');
       fetchUsers();
-      setSelectedUser({ ...selectedUser, ...editData });
+      setSelectedUser({ ...selectedUser, ...editData, username: rawUsername || null });
     } catch (err: any) {
-      toast.error(err.message);
+      if (err?.code === '23505') {
+        toast.error(`Username @${rawUsername} is already taken`);
+      } else {
+        toast.error(err.message);
+      }
     }
   };
 
@@ -1096,40 +1142,56 @@ export default function AdminUsers() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-        <h1 className="text-2xl md:text-3xl font-bold">Users</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => navigate('/admin/receipts')}
-            className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl flex items-center gap-2 transition-all text-xs font-bold shrink-0 shadow-sm"
-            title="Legal Disbursement Receipts Desk (Dean McMahon, Esq.)"
-          >
-            <ShieldCheck size={16} className="text-emerald-400" />
-            <span>Disbursement Receipts</span>
-          </button>
-          <button
-            onClick={() => setNewUserModalOpen(true)}
-            className="bg-brand text-white px-4 py-2 rounded-xl flex items-center gap-2 hover:bg-brand-dark transition-all text-sm font-semibold shrink-0"
-          >
-            <Plus size={18} /> Create User
-          </button>
+      {/* Executive Emerald Header */}
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 p-5 sm:p-7 text-white shadow-lg">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-200">Directory & Presence</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-0.5">Users & Access</h1>
+            <div className="flex flex-wrap items-center gap-2 mt-3">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold backdrop-blur-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
+                {users.length} Total Accounts
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold backdrop-blur-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                {onlineUsers.length} Online Now
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => navigate('/admin/receipts')}
+              className="bg-white/15 hover:bg-white/25 text-white border border-white/20 px-4 py-2.5 rounded-xl flex items-center gap-2 transition text-xs font-bold shrink-0 backdrop-blur-sm"
+              title="Legal Disbursement Receipts Desk (Dean McMahon, Esq.)"
+            >
+              <ShieldCheck size={16} className="text-emerald-200" />
+              <span>Disbursement Receipts</span>
+            </button>
+            <button
+              onClick={() => setNewUserModalOpen(true)}
+              className="bg-white text-emerald-900 hover:bg-emerald-50 px-4 py-2.5 rounded-xl flex items-center gap-2 transition text-xs sm:text-sm font-bold shrink-0 shadow-sm"
+            >
+              <Plus size={16} /> Create User
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Live Visitors Hub (Tidio-style real-time presence) */}
-      <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-xl border border-slate-800 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
-          <h3 className="text-sm font-bold flex items-center gap-2 text-white">
-            <span className="w-2 h-2 bg-emerald-550 rounded-full animate-ping shrink-0" />
+      {/* Live Visitors Hub */}
+      <div className="bg-white rounded-2xl shadow-sm border border-emerald-100 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
+          <h3 className="text-sm font-bold flex items-center gap-2 text-gray-900">
+            <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse shrink-0" />
             Live Visitors ({onlineUsers.length})
           </h3>
           <div className="flex items-center gap-1.5">
             {watchedUserIds.size > 0 && (
-              <span className="text-[10px] bg-amber-500/10 border border-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
-                <BellRing size={10} /> {watchedUserIds.size} watched
+              <span className="text-[11px] bg-amber-50 border border-amber-200 text-amber-700 px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">
+                <BellRing size={11} /> {watchedUserIds.size} watched
               </span>
             )}
-            <span className="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">Real-time Presence</span>
+            <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">Real-time Presence</span>
           </div>
         </div>
 
@@ -1138,12 +1200,12 @@ export default function AdminUsers() {
           value={visitorSearch}
           onChange={(e) => setVisitorSearch(e.target.value)}
           placeholder="Search visitors by name or email…"
-          className="w-full bg-slate-850 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-brand"
+          className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"
         />
 
-        <div className="space-y-2 max-h-[520px] overflow-y-auto overscroll-contain pr-1">
+        <div className="space-y-2 max-h-[420px] overflow-y-auto overscroll-contain pr-1">
           {onlineUsers.length === 0 ? (
-            <p className="text-slate-500 text-xs py-8 text-center font-medium">No visitors currently active online.</p>
+            <p className="text-gray-400 text-xs py-8 text-center font-medium">No visitors currently active online.</p>
           ) : (
             (() => {
               const search = visitorSearch.trim().toLowerCase();
@@ -1160,7 +1222,7 @@ export default function AdminUsers() {
                 return bWatched - aWatched;
               });
               if (sorted.length === 0) {
-                return <p className="text-slate-500 text-xs py-8 text-center font-medium">No visitors match "{visitorSearch}".</p>;
+                return <p className="text-gray-400 text-xs py-8 text-center font-medium">No visitors match "{visitorSearch}".</p>;
               }
               return sorted.map(ou => {
                 const matchedUser = users.find(u => u.id === ou.user_id);
@@ -1188,29 +1250,29 @@ export default function AdminUsers() {
                 };
 
                 return (
-                  <div key={ou.user_id} className="bg-slate-850/50 hover:bg-slate-850 rounded-2xl border border-slate-800/60 transition overflow-hidden">
+                  <div key={ou.user_id} className="bg-gray-50/70 hover:bg-emerald-50/40 rounded-2xl border border-gray-200/80 transition overflow-hidden">
                     <div className="flex items-center justify-between p-3">
                       <button
                         type="button"
                         onClick={() => toggleVisitorExpanded(ou.user_id)}
                         className="flex items-center gap-2.5 min-w-0 flex-1 pr-2 text-left"
                       >
-                        <div className="w-7 h-7 rounded-lg bg-slate-800 text-white font-bold flex items-center justify-center text-xs shrink-0">
+                        <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-xs shrink-0">
                           {name.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold truncate text-white flex items-center gap-1">
+                          <p className="text-xs font-bold truncate text-gray-900 flex items-center gap-1">
                             {name}
-                            {isWatched && <BellRing size={10} className="text-amber-400 shrink-0" />}
+                            {isWatched && <BellRing size={11} className="text-amber-500 shrink-0" />}
                           </p>
-                          <p className="text-[10px] text-slate-450 truncate">{email}</p>
+                          <p className="text-[11px] text-gray-500 truncate">{email}</p>
                           <div className="mt-1">
-                            <span className="px-1.5 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-md text-[9px] font-bold">
+                            <span className="px-2 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-md text-[10px] font-bold">
                               Viewing: {getPageLabel(ou.current_page)}
                             </span>
                           </div>
                         </div>
-                        {isExpanded ? <ChevronUp size={14} className="text-slate-500 shrink-0" /> : <ChevronDown size={14} className="text-slate-500 shrink-0" />}
+                        {isExpanded ? <ChevronUp size={15} className="text-gray-400 shrink-0" /> : <ChevronDown size={15} className="text-gray-400 shrink-0" />}
                       </button>
                       <div className="flex items-center gap-1.5 shrink-0 ml-2">
                         {matchedUser && (
@@ -1218,7 +1280,7 @@ export default function AdminUsers() {
                             type="button"
                             onClick={() => toggleWatch(matchedUser.id, name)}
                             title={isWatched ? 'Stop watching' : 'Watch — get alerted when they come online'}
-                            className={`p-1.5 rounded-lg border transition ${isWatched ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' : 'bg-slate-850 border-slate-700 text-slate-400 hover:text-amber-400'}`}
+                            className={`p-1.5 rounded-lg border transition ${isWatched ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-white border-gray-200 text-gray-400 hover:text-amber-600'}`}
                           >
                             {isWatched ? <BellRing size={13} /> : <Bell size={13} />}
                           </button>
@@ -1227,7 +1289,7 @@ export default function AdminUsers() {
                           <button
                             type="button"
                             onClick={() => openUserModal(matchedUser)}
-                            className="text-[9px] bg-slate-850 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold px-2 py-1.5 rounded-lg transition"
+                            className="text-[11px] bg-white hover:bg-emerald-50 border border-gray-200 text-emerald-700 font-bold px-2.5 py-1.5 rounded-lg transition"
                           >
                             Inspect
                           </button>
@@ -1236,43 +1298,39 @@ export default function AdminUsers() {
                     </div>
 
                     {isExpanded && (
-                      <div className="px-3 pb-3 border-t border-slate-800/60 pt-2.5">
-                        <p className="text-[9px] uppercase tracking-wider font-bold text-slate-500 mb-2 flex items-center gap-1">
+                      <div className="px-3 pb-3 border-t border-gray-200/70 pt-2.5 bg-white">
+                        <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-2 flex items-center gap-1">
                           <Clock size={10} /> Recent page history
                         </p>
                         {loadingHistoryFor === ou.user_id ? (
-                          <p className="text-slate-500 text-[10px] py-2">Loading history…</p>
+                          <p className="text-gray-400 text-[11px] py-2">Loading history…</p>
                         ) : (visitorHistory[ou.user_id] || []).length === 0 ? (
-                          <p className="text-slate-500 text-[10px] py-2">No recorded visits yet.</p>
+                          <p className="text-gray-400 text-[11px] py-2">No recorded visits yet.</p>
                         ) : (
                           <div className="space-y-2">
                             {(visitorHistory[ou.user_id] || []).map((v, i, arr) => {
-                              // arr is sorted most-recent-first, so the entry
-                              // one index earlier (i - 1) is where they
-                              // navigated TO next, and the gap between the
-                              // two timestamps is how long they stayed here.
                               const isCurrent = i === 0;
                               const next = i > 0 ? arr[i - 1] : null;
                               const durationMs = next
                                 ? new Date(next.created_at).getTime() - new Date(v.created_at).getTime()
                                 : null;
                               return (
-                                <div key={i} className="text-[10px] border-l-2 border-slate-800 pl-2">
+                                <div key={i} className="text-[11px] border-l-2 border-emerald-200 pl-2.5">
                                   <div className="flex items-center justify-between gap-2">
-                                    <span className="text-slate-200 font-semibold truncate max-w-[65%] flex items-center gap-1.5">
+                                    <span className="text-gray-800 font-semibold truncate max-w-[65%] flex items-center gap-1.5">
                                       {getPageLabel(v.path)}
                                       {isCurrent && (
-                                        <span className="text-emerald-400 font-bold text-[9px] flex items-center gap-1">
-                                          <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" /> here now
+                                        <span className="text-emerald-600 font-bold text-[10px] flex items-center gap-1">
+                                          <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" /> here now
                                         </span>
                                       )}
                                     </span>
-                                    <span className="text-slate-500 tabular-nums shrink-0">{formatLastSeen(v.created_at)}</span>
+                                    <span className="text-gray-400 tabular-nums shrink-0">{formatLastSeen(v.created_at)}</span>
                                   </div>
                                   {next && (
-                                    <p className="text-slate-500 mt-0.5">
+                                    <p className="text-gray-500 mt-0.5">
                                       spent {formatDuration(durationMs!)}, then moved to{' '}
-                                      <span className="text-slate-300 font-medium">{getPageLabel(next.path)}</span>
+                                      <span className="text-gray-700 font-medium">{getPageLabel(next.path)}</span>
                                     </p>
                                   )}
                                 </div>
@@ -1290,36 +1348,51 @@ export default function AdminUsers() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
+      {/* Desktop Users Table */}
+      <div className="hidden md:block bg-white rounded-2xl shadow-sm border border-gray-200/80 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50">
+            <thead className="bg-gray-50/80 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="text-left p-4">Name</th>
-                <th className="text-left p-4">Email</th>
-                <th className="text-left p-4">Balance</th>
-                <th className="text-left p-4">Admin</th>
-                <th className="text-left p-4">Last Active</th>
-                <th className="text-left p-4">Status</th>
-                <th className="text-left p-4">Actions</th>
+                <th className="text-left p-4 font-semibold">Member</th>
+                <th className="text-left p-4 font-semibold">Balance</th>
+                <th className="text-left p-4 font-semibold">Role</th>
+                <th className="text-left p-4 font-semibold">Last Active</th>
+                <th className="text-left p-4 font-semibold">Status</th>
+                <th className="text-right p-4 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-gray-100">
               {users.map((u) => (
-                <tr key={u.id} className="border-t hover:bg-gray-50">
-                  <td className="p-4">{u.name}</td>
-                  <td className="p-4">{u.email}</td>
-                  <td className="p-4">{formatCurrency(u.wallet_balance)}</td>
-                  <td className="p-4">{u.is_admin ? 'Yes' : 'No'}</td>
+                <tr key={u.id} className="hover:bg-emerald-50/30 transition">
+                  <td className="p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-xs shrink-0">
+                        {(u.name || u.email || 'U').charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-gray-900 truncate">{u.name || 'Investor'}</p>
+                        <p className="text-xs text-gray-500 truncate">{u.email}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="p-4 font-semibold text-gray-900 tabular-nums">{formatCurrency(u.wallet_balance)}</td>
+                  <td className="p-4">
+                    {u.is_admin ? (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Admin</span>
+                    ) : (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">Investor</span>
+                    )}
+                  </td>
                   <td className="p-4 whitespace-nowrap">
                     {onlineUsers.some(ou => ou.user_id === u.id) ? (
-                      <span className="text-emerald-500 font-bold flex items-center gap-1.5 text-xs">
+                      <span className="text-emerald-600 font-bold flex items-center gap-1.5 text-xs">
                         <span className="w-2 h-2 bg-emerald-500 rounded-full animate-ping shrink-0" />
                         Online
                       </span>
                     ) : (
                       <span
-                        className="text-gray-400 font-semibold text-xs"
+                        className="text-gray-400 font-medium text-xs"
                         title={u.last_seen ? new Date(u.last_seen).toLocaleString() : 'Never active'}
                       >
                         {formatLastSeen(u.last_seen)}
@@ -1328,29 +1401,38 @@ export default function AdminUsers() {
                   </td>
                   <td className="p-4">
                     {u.banned ? (
-                      <span className="text-red-600 text-xs font-medium">Banned</span>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700">Banned</span>
                     ) : (
-                      <span className="text-green-600 text-xs font-medium">Active</span>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Active</span>
                     )}
                   </td>
-                  <td className="p-4 space-x-2 whitespace-nowrap">
-                    <button onClick={() => openUserModal(u)} className="text-blue-600 hover:text-blue-800" title="Edit user">
-                      <Edit size={18} />
+                  <td className="p-4 text-right space-x-1.5 whitespace-nowrap">
+                    <button onClick={() => openUserModal(u)} className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition" title="Edit user">
+                      <Edit size={16} />
                     </button>
                     {!u.is_admin && (
-                      <button onClick={() => toggleBan(u.id, u.banned)} className="text-red-600 hover:text-red-800" title={u.banned ? 'Unban' : 'Ban'}>
-                        {u.banned ? <UserCheck size={18} /> : <Ban size={18} />}
+                      <button onClick={() => toggleBan(u.id, u.banned)} className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition" title={u.banned ? 'Unban' : 'Ban'}>
+                        {u.banned ? <UserCheck size={16} /> : <Ban size={16} />}
                       </button>
                     )}
                     <button
                       onClick={() => toggleTranslator(u.id, !!u.can_translate, u.name || u.email)}
-                      className={`transition ${u.can_translate ? 'text-indigo-600 hover:text-indigo-800' : 'text-gray-300 hover:text-indigo-500'}`}
+                      className={`p-1.5 rounded-lg transition ${u.can_translate ? 'text-indigo-600 bg-indigo-50' : 'text-gray-400 hover:text-indigo-600 hover:bg-gray-50'}`}
                       title={u.can_translate ? 'Live Translator active (click to revoke)' : 'Gift Live Translator to user'}
                     >
-                      <Languages size={18} />
+                      <Languages size={16} />
                     </button>
-                    <button onClick={() => impersonateUser(u)} className="text-purple-600 hover:text-purple-800" title="Impersonate user">
-                      <Eye size={18} />
+                    {!u.is_admin && (
+                      <button
+                        onClick={() => toggleDeactivationWarning(u.id, u.deactivation_warning_enabled !== false, u.name || u.email)}
+                        className={`p-1.5 rounded-lg transition ${u.deactivation_warning_enabled !== false ? 'text-amber-600 bg-amber-50' : 'text-gray-300 hover:text-amber-600 hover:bg-gray-50'}`}
+                        title={u.deactivation_warning_enabled !== false ? 'Deactivation Warning ON (click to disable)' : 'Deactivation Warning OFF (click to enable)'}
+                      >
+                        <Clock size={16} />
+                      </button>
+                    )}
+                    <button onClick={() => impersonateUser(u)} className="p-1.5 rounded-lg text-purple-600 hover:bg-purple-50 transition" title="Impersonate user">
+                      <Eye size={16} />
                     </button>
                     <button
                       onClick={() => {
@@ -1359,17 +1441,17 @@ export default function AdminUsers() {
                         const amt = u.wallet_balance || 78958.0;
                         navigate(`/admin/receipts?userId=${u.id}&name=${encodeURIComponent(name)}&ref=${encodeURIComponent(ref)}&amount=${amt}`);
                       }}
-                      className="text-emerald-600 hover:text-emerald-800"
+                      className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition"
                       title={`Issue Legal Disbursement Receipt for ${u.name || u.email}`}
                     >
-                      <Printer size={18} />
+                      <Printer size={16} />
                     </button>
                     <button
                       onClick={() => toggleWatch(u.id, u.name || u.email)}
-                      className={watchedUserIds.has(u.id) ? 'text-amber-500 hover:text-amber-600' : 'text-gray-400 hover:text-amber-500'}
+                      className={`p-1.5 rounded-lg transition ${watchedUserIds.has(u.id) ? 'text-amber-600 bg-amber-50' : 'text-gray-400 hover:text-amber-600 hover:bg-gray-50'}`}
                       title={watchedUserIds.has(u.id) ? 'Stop watching (online alerts)' : 'Watch — get alerted when they come online'}
                     >
-                      {watchedUserIds.has(u.id) ? <BellRing size={18} /> : <Bell size={18} />}
+                      {watchedUserIds.has(u.id) ? <BellRing size={16} /> : <Bell size={16} />}
                     </button>
                   </td>
                 </tr>
@@ -1380,36 +1462,108 @@ export default function AdminUsers() {
         {users.length === 0 && <p className="p-8 text-gray-500 text-center">No users.</p>}
       </div>
 
+      {/* Mobile Users Cards */}
+      <div className="md:hidden space-y-3">
+        {users.map((u) => (
+          <div key={u.id} className="bg-white rounded-2xl border border-gray-200/80 p-4 shadow-sm space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-xs shrink-0">
+                  {(u.name || u.email || 'U').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="font-bold text-gray-900 text-sm truncate">{u.name || 'Investor'}</p>
+                  <p className="text-xs text-gray-500 truncate">{u.email}</p>
+                </div>
+              </div>
+              {u.banned ? (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 shrink-0">Banned</span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 shrink-0">Active</span>
+              )}
+            </div>
+            <div className="flex items-center justify-between text-xs text-gray-600 pt-2 border-t border-gray-100">
+              <span>Balance: <strong className="text-gray-900">{formatCurrency(u.wallet_balance)}</strong></span>
+              <span>{u.is_admin ? 'Admin' : 'Investor'} · {onlineUsers.some(ou => ou.user_id === u.id) ? 'Online' : formatLastSeen(u.last_seen)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-100">
+              <button
+                onClick={() => openUserModal(u)}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+              >
+                <Edit size={14} /> Manage User
+              </button>
+              <button onClick={() => impersonateUser(u)} className="p-2 rounded-xl border border-gray-200 text-purple-600" title="Impersonate">
+                <Eye size={15} />
+              </button>
+              {!u.is_admin && (
+                <button
+                  onClick={() => toggleDeactivationWarning(u.id, u.deactivation_warning_enabled !== false, u.name || u.email)}
+                  className={`p-2 rounded-xl border border-gray-200 ${u.deactivation_warning_enabled !== false ? 'text-amber-600 bg-amber-50' : 'text-gray-400'}`}
+                  title="Deactivation Warning"
+                >
+                  <Clock size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+        {users.length === 0 && <p className="p-8 text-gray-500 text-center bg-white rounded-2xl border">No users.</p>}
+      </div>
+
       {/* Edit User Modal */}
       {modalOpen && selectedUser && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-2xl font-bold">Edit User: {selectedUser.name || selectedUser.email}</h2>
-              <button onClick={() => setModalOpen(false)} className="p-1 hover:bg-gray-100 rounded">
-                <X size={24} />
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-3 sm:p-4">
+          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-hidden shadow-2xl border border-gray-200 flex flex-col">
+            {/* Emerald Modal Header */}
+            <div className="bg-gradient-to-r from-[#00674F] via-emerald-700 to-teal-800 px-5 sm:px-6 py-4 text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-extrabold text-base shrink-0">
+                  {(selectedUser.name || selectedUser.email || 'U').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg sm:text-xl font-bold truncate">{selectedUser.name || 'Investor'}</h2>
+                    {onlineUsers.some(ou => ou.user_id === selectedUser.id) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400/20 text-emerald-100 border border-emerald-300/30 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" /> Online
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-emerald-100/90 truncate">{selectedUser.email}</p>
+                </div>
+              </div>
+              <button onClick={() => setModalOpen(false)} className="p-2 hover:bg-white/15 rounded-xl transition shrink-0">
+                <X size={20} />
               </button>
             </div>
 
-            {/* Tabs */}
-            <div className="flex border-b border-gray-200 mb-4 overflow-x-auto">
-              {['profile', 'restrictions', 'wallet', 'investments', 'staking', 'properties', 'chat', 'actions'].map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`px-4 py-2 text-sm font-medium transition ${
-                    activeTab === tab ? 'text-brand border-b-2 border-brand' : 'text-gray-500 hover:text-gray-700'
-                  }`}
-                >
-                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                </button>
-              ))}
+            {/* Pill Tab Bar */}
+            <div className="px-5 sm:px-6 pt-4 pb-2 border-b border-gray-100 bg-gray-50/70 shrink-0">
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {['profile', 'restrictions', 'wallet', 'investments', 'staking', 'properties', 'chat', 'actions'].map((tab) => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveTab(tab)}
+                    className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap ${
+                      activeTab === tab
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'text-gray-600 hover:bg-white hover:text-gray-900'
+                    }`}
+                  >
+                    {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {/* Scrollable Body */}
+            <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5">
 
             {/* Tab Content */}
             {activeTab === 'profile' && (
-              <div className="space-y-4">
-                <div className="p-3.5 bg-gray-50 border border-gray-200 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-5">
+                <div className="p-4 bg-emerald-50/50 border border-emerald-100 rounded-2xl flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     {onlineUsers.some(ou => ou.user_id === selectedUser.id) ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
@@ -1417,7 +1571,7 @@ export default function AdminUsers() {
                         Online Now
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-200 text-gray-700">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
                         <span className="w-2 h-2 bg-gray-400 rounded-full" />
                         Offline
                       </span>
@@ -1433,150 +1587,228 @@ export default function AdminUsers() {
                     </span>
                   </div>
                   {selectedUser.created_at && (
-                    <span className="text-xs text-gray-400 font-medium">
+                    <span className="text-xs text-gray-500 font-medium">
                       Member since: {new Date(selectedUser.created_at).toLocaleDateString()}
                     </span>
                   )}
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Name</label>
-                  <input
-                    type="text"
-                    value={editData.name || ''}
-                    onChange={(e) => setEditData({ ...editData, name: e.target.value })}
-                    className="w-full border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-brand"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Email</label>
-                  <input
-                    type="email"
-                    value={editData.email || ''}
-                    disabled
-                    className="w-full border border-gray-300 rounded-xl px-4 py-2 bg-gray-50 text-gray-500"
-                  />
-                  <p className="text-xs text-gray-400 mt-1">Email cannot be changed directly. Use Supabase Auth.</p>
-                </div>
-                <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={editData.is_admin || false}
-                      onChange={(e) => setEditData({ ...editData, is_admin: e.target.checked })}
-                    />
-                    Admin
-                  </label>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={editData.banned || false}
-                      onChange={(e) => setEditData({ ...editData, banned: e.target.checked })}
-                    />
-                    Banned
-                  </label>
-                </div>
-                {editData.banned && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Ban Reason</label>
-                    <input
-                      type="text"
-                      value={editData.ban_reason || ''}
-                      onChange={(e) => setEditData({ ...editData, ban_reason: e.target.value })}
-                      className="w-full border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-brand"
-                    />
+
+                <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-4">
+                  <h3 className="text-sm font-bold text-gray-900">Member Identity</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5">Full Name</label>
+                      <input
+                        type="text"
+                        value={editData.name || ''}
+                        onChange={(e) => setEditData({ ...editData, name: e.target.value })}
+                        className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5">Chat @Username</label>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm font-semibold">@</span>
+                        <input
+                          type="text"
+                          value={(editData.username || '').replace(/^@+/, '')}
+                          onChange={(e) => setEditData({ ...editData, username: e.target.value.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase() })}
+                          placeholder="username"
+                          maxLength={24}
+                          className="w-full border border-gray-200 rounded-xl pl-8 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+                      <p className="text-[11px] text-gray-400 mt-1">3–24 chars (a-z, 0-9, _). Used in Chat search.</p>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5">Email Address</label>
+                      <input
+                        type="email"
+                        value={editData.email || ''}
+                        disabled
+                        className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm bg-gray-50 text-gray-500"
+                      />
+                      <p className="text-[11px] text-gray-400 mt-1">Managed via Supabase Auth.</p>
+                    </div>
                   </div>
-                )}
-                <div className="space-y-2">
-                  <button onClick={saveProfile} className="bg-brand hover:bg-brand-dark text-white px-6 py-2 rounded-xl flex items-center gap-2">
-                    <Save size={18} /> Save Profile
-                  </button>
-                  <p className="text-xs text-gray-400 font-medium">Updates user identity information, administrator roles, and general status variables.</p>
+                </div>
+
+                <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-4">
+                  <h3 className="text-sm font-bold text-gray-900">Role &amp; Account Status</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className="flex items-center justify-between p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 hover:bg-emerald-50/30 cursor-pointer transition">
+                      <div>
+                        <p className="text-sm font-semibold text-gray-900">Administrator</p>
+                        <p className="text-[11px] text-gray-500">Grants full access to /admin console</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={editData.is_admin || false}
+                        onChange={(e) => setEditData({ ...editData, is_admin: e.target.checked })}
+                        className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 hover:bg-red-50/40 cursor-pointer transition">
+                      <div>
+                        <p className="text-sm font-semibold text-gray-900">Suspended / Banned</p>
+                        <p className="text-[11px] text-gray-500">Blocks login and platform access</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={editData.banned || false}
+                        onChange={(e) => setEditData({ ...editData, banned: e.target.checked })}
+                        className="rounded text-red-600 focus:ring-red-500 w-4 h-4"
+                      />
+                    </label>
+                  </div>
+                  {editData.banned && (
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5">Ban Reason</label>
+                      <input
+                        type="text"
+                        value={editData.ban_reason || ''}
+                        onChange={(e) => setEditData({ ...editData, ban_reason: e.target.value })}
+                        className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                        placeholder="Reason displayed to user..."
+                      />
+                    </div>
+                  )}
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-gray-100">
+                    <p className="text-xs text-gray-400">Updates identity, role, and account status.</p>
+                    <button onClick={saveProfile} className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition shadow-sm">
+                      <Save size={16} /> Save Profile
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
 
             {activeTab === 'restrictions' && (
-              <div className="space-y-4">
-                <div className="bg-blue-50 border border-blue-100 text-blue-850 p-3.5 rounded-xl text-xs space-y-1">
-                  <p className="font-semibold">Note on Wallet Accessibility</p>
-                  <p className="leading-relaxed">
-                    Users can always visit the Wallet page to view balances and make deposits (needed to pay required fees). Unchecking <strong>Allow Withdrawals</strong> will only suspend withdrawal actions for this user, keeping deposit functions accessible.
+              <div className="space-y-5">
+                <div className="bg-emerald-50/60 border border-emerald-200/80 text-emerald-900 p-4 rounded-2xl text-xs space-y-1">
+                  <p className="font-bold">Wallet Deposit Accessibility</p>
+                  <p className="leading-relaxed text-emerald-800/90">
+                    Users can always visit the Wallet page to view balances and make deposits (needed to pay required fees). Unchecking <strong>Allow Withdrawals</strong> only suspends withdrawal actions while keeping deposits accessible.
                   </p>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={editData.can_withdraw !== false}
-                      onChange={(e) => setEditData({ ...editData, can_withdraw: e.target.checked })}
-                    />
-                    Allow Withdrawals
-                  </label>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={editData.can_invest !== false}
-                      onChange={(e) => setEditData({ ...editData, can_invest: e.target.checked })}
-                    />
-                    Allow Invest
-                  </label>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={editData.can_stake !== false}
-                      onChange={(e) => setEditData({ ...editData, can_stake: e.target.checked })}
-                    />
-                    Allow Staking
-                  </label>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={editData.can_property !== false}
-                      onChange={(e) => setEditData({ ...editData, can_property: e.target.checked })}
-                    />
-                    Allow Property Investment
-                  </label>
+
+                <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-4">
+                  <h3 className="text-sm font-bold text-gray-900">Feature Permissions</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      { key: 'can_withdraw', label: 'Allow Withdrawals', desc: 'Can submit payout requests' },
+                      { key: 'can_invest', label: 'Allow Invest', desc: 'Can purchase investment plans' },
+                      { key: 'can_stake', label: 'Allow Staking', desc: 'Can lock funds in staking vaults' },
+                      { key: 'can_property', label: 'Allow Property Investment', desc: 'Can reserve installment listings' },
+                    ].map((perm) => (
+                      <label key={perm.key} className="flex items-center justify-between p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 hover:bg-emerald-50/30 cursor-pointer transition">
+                        <div>
+                          <p className="text-sm font-semibold text-gray-900">{perm.label}</p>
+                          <p className="text-[11px] text-gray-500">{perm.desc}</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={(editData as any)[perm.key] !== false}
+                          onChange={(e) => setEditData({ ...editData, [perm.key]: e.target.checked })}
+                          className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5">Restriction Reason</label>
+                      <input
+                        type="text"
+                        value={editData.restriction_reason || ''}
+                        onChange={(e) => setEditData({ ...editData, restriction_reason: e.target.value })}
+                        className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        placeholder="e.g., Requires deposit of $50 to unlock"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5">Fee Required ($)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={editData.fee_required || 0}
+                        onChange={(e) => setEditData({ ...editData, fee_required: parseFloat(e.target.value) || 0 })}
+                        className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <p className="text-[11px] text-gray-400 mt-1">Auto-lifts restrictions once deposited.</p>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Restriction Reason</label>
-                  <input
-                    type="text"
-                    value={editData.restriction_reason || ''}
-                    onChange={(e) => setEditData({ ...editData, restriction_reason: e.target.value })}
-                    className="w-full border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-brand"
-                    placeholder="e.g., Requires deposit of $50 to unlock"
-                  />
+
+                <div className="bg-amber-50/40 border border-amber-200/80 rounded-2xl p-5 space-y-3">
+                  <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    <Clock size={16} className="text-amber-600" /> Account Deactivation Warning (Per User)
+                  </h4>
+                  <label className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editData.deactivation_warning_enabled !== false}
+                      onChange={(e) => setEditData({ ...editData, deactivation_warning_enabled: e.target.checked })}
+                      className="rounded text-amber-600 focus:ring-amber-500 w-4 h-4"
+                    />
+                    <span className="font-medium">Show Account Deactivation Warning banner to this user</span>
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">Custom Warning Window (Hours)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={editData.deactivation_warning_hours ?? ''}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setEditData({ ...editData, deactivation_warning_hours: raw === '' ? null : Number(raw) });
+                        }}
+                        className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        placeholder="Default (global setting)"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">Custom Warning Message (Optional)</label>
+                      <input
+                        type="text"
+                        value={editData.deactivation_warning_message || ''}
+                        onChange={(e) => setEditData({ ...editData, deactivation_warning_message: e.target.value })}
+                        className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        placeholder="Leave blank for default warning text"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Fee Required ($)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={editData.fee_required || 0}
-                    onChange={(e) => setEditData({ ...editData, fee_required: parseFloat(e.target.value) || 0 })}
-                    className="w-full border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-brand"
-                  />
-                  <p className="text-xs text-gray-400 mt-1">User must deposit this amount before restrictions are lifted.</p>
-                </div>
-                <div className="space-y-2">
-                  <button onClick={saveProfile} className="bg-brand hover:bg-brand-dark text-white px-6 py-2 rounded-xl flex items-center gap-2">
-                    <Save size={18} /> Save Restrictions
+
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2">
+                  <p className="text-xs text-gray-400">Saves feature locks, fee requirement, and deactivation warning settings.</p>
+                  <button onClick={saveProfile} className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition shadow-sm">
+                    <Save size={16} /> Save Restrictions
                   </button>
-                  <p className="text-xs text-gray-400 font-medium">Saves permission locks for the selected user. If 'Fee Required' is set and greater than 0, user will need to top up or deposit this amount to regain full access.</p>
                 </div>
               </div>
             )}
 
             {activeTab === 'wallet' && (
-              <div className="space-y-6">
-                <div className="bg-gray-50 p-4 rounded-xl">
-                  <p className="text-sm text-gray-500">Current Balance</p>
-                  <p className="text-2xl font-bold">{formatCurrency(selectedUser.wallet_balance || 0)}</p>
+              <div className="space-y-5">
+                <div className="rounded-2xl bg-gradient-to-r from-[#00674F] via-emerald-700 to-teal-800 p-5 text-white shadow-sm flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-200">Current Wallet Balance</p>
+                    <p className="text-3xl font-extrabold mt-1 tabular-nums">{formatCurrency(selectedUser.wallet_balance || 0)}</p>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-white/15 text-xs font-semibold backdrop-blur-sm">
+                    Instant Ledger Adjustment
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Top-up Amount</label>
+                  <div className="bg-emerald-50/50 border border-emerald-200 rounded-2xl p-5 space-y-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-emerald-950">Credit / Top-Up Balance</h4>
+                      <p className="text-xs text-emerald-800/80 mt-0.5">Adds funds instantly and clears fee restrictions if satisfied.</p>
+                    </div>
                     <div className="flex gap-2">
                       <input
                         type="number"
@@ -1584,17 +1816,19 @@ export default function AdminUsers() {
                         min="0.01"
                         value={topupAmount}
                         onChange={(e) => setTopupAmount(e.target.value)}
-                        className="flex-1 border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-brand"
+                        className="flex-1 bg-white border border-emerald-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         placeholder="50.00"
                       />
-                      <button onClick={handleTopup} className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-xl flex items-center gap-1">
-                        <Plus size={18} /> Add
+                      <button onClick={handleTopup} className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-1.5 transition shrink-0">
+                        <Plus size={16} /> Add
                       </button>
                     </div>
-                    <p className="text-[10px] text-gray-400 mt-1 font-medium">Adds funds to the user's active wallet balance instantly. Resets active restrictions if this amount satisfies the required fee.</p>
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Deduct Amount</label>
+                  <div className="bg-red-50/50 border border-red-200 rounded-2xl p-5 space-y-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-red-950">Deduct Funds</h4>
+                      <p className="text-xs text-red-800/80 mt-0.5">Removes funds from active wallet balance (cannot go below $0).</p>
+                    </div>
                     <div className="flex gap-2">
                       <input
                         type="number"
@@ -1602,49 +1836,48 @@ export default function AdminUsers() {
                         min="0.01"
                         value={deductAmount}
                         onChange={(e) => setDeductAmount(e.target.value)}
-                        className="flex-1 border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-brand"
+                        className="flex-1 bg-white border border-red-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
                         placeholder="25.00"
                       />
-                      <button onClick={handleDeduct} className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl flex items-center gap-1">
-                        <Minus size={18} /> Deduct
+                      <button onClick={handleDeduct} className="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-1.5 transition shrink-0">
+                        <Minus size={16} /> Deduct
                       </button>
                     </div>
-                    <p className="text-[10px] text-gray-400 mt-1 font-medium">Removes funds from the user's active wallet balance. Minimum balance constraints apply.</p>
                   </div>
                 </div>
               </div>
             )}
 
             {activeTab === 'investments' && (
-              <div>
+              <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
                 {loadingDetails ? (
-                  <p>Loading investments...</p>
+                  <p className="p-8 text-center text-sm text-gray-500">Loading investments...</p>
                 ) : investments.length === 0 ? (
-                  <p className="text-gray-500">No investments.</p>
+                  <p className="p-8 text-center text-sm text-gray-400">No active or historical investments for this user.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
-                      <thead className="bg-gray-50"><tr>
-                        <th className="p-2 text-left">Plan</th>
-                        <th className="p-2 text-left">Amount</th>
-                        <th className="p-2 text-left">Daily %</th>
-                        <th className="p-2 text-left">Status</th>
-                        <th className="p-2 text-left">Action</th>
+                      <thead className="bg-gray-50/80 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500"><tr>
+                        <th className="p-3.5 text-left font-semibold">Plan</th>
+                        <th className="p-3.5 text-left font-semibold">Amount</th>
+                        <th className="p-3.5 text-left font-semibold">Daily %</th>
+                        <th className="p-3.5 text-left font-semibold">Status</th>
+                        <th className="p-3.5 text-right font-semibold">Action</th>
                       </tr></thead>
-                      <tbody>
+                      <tbody className="divide-y divide-gray-100">
                         {investments.map((inv) => (
-                          <tr key={inv.id} className="border-t">
-                            <td className="p-2">{inv.product_name}</td>
-                            <td className="p-2">{formatCurrency(inv.amount)}</td>
-                            <td className="p-2">{inv.daily_return}%</td>
-                            <td className="p-2">
-                              <span className={`px-2 py-1 rounded-full text-xs ${inv.status === 'active' ? 'bg-green-100 text-green-700' : inv.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-700'}`}>{inv.status}</span>
+                          <tr key={inv.id} className="hover:bg-emerald-50/30 transition">
+                            <td className="p-3.5 font-semibold text-gray-900">{inv.product_name}</td>
+                            <td className="p-3.5 font-bold text-gray-900 tabular-nums">{formatCurrency(inv.amount)}</td>
+                            <td className="p-3.5 text-emerald-700 font-semibold">{inv.daily_return}%</td>
+                            <td className="p-3.5">
+                              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${inv.status === 'active' ? 'bg-emerald-50 text-emerald-700' : inv.status === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-700'}`}>{inv.status}</span>
                             </td>
-                            <td className="p-2">
+                            <td className="p-3.5 text-right">
                               <select
                                 value={inv.status}
                                 onChange={(e) => updateInvestmentStatus(inv.id, e.target.value)}
-                                className="border rounded px-2 py-1 text-xs"
+                                className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                               >
                                 <option value="pending">Pending</option>
                                 <option value="active">Active</option>
@@ -1662,35 +1895,35 @@ export default function AdminUsers() {
             )}
 
             {activeTab === 'staking' && (
-              <div>
+              <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
                 {loadingDetails ? (
-                  <p>Loading staking orders...</p>
+                  <p className="p-8 text-center text-sm text-gray-500">Loading staking orders...</p>
                 ) : stakingOrders.length === 0 ? (
-                  <p className="text-gray-500">No staking orders.</p>
+                  <p className="p-8 text-center text-sm text-gray-400">No staking orders for this user.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
-                      <thead className="bg-gray-50"><tr>
-                        <th className="p-2 text-left">Amount</th>
-                        <th className="p-2 text-left">APY</th>
-                        <th className="p-2 text-left">Lock Days</th>
-                        <th className="p-2 text-left">Status</th>
-                        <th className="p-2 text-left">Action</th>
+                      <thead className="bg-gray-50/80 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500"><tr>
+                        <th className="p-3.5 text-left font-semibold">Amount</th>
+                        <th className="p-3.5 text-left font-semibold">APY</th>
+                        <th className="p-3.5 text-left font-semibold">Lock Days</th>
+                        <th className="p-3.5 text-left font-semibold">Status</th>
+                        <th className="p-3.5 text-right font-semibold">Action</th>
                       </tr></thead>
-                      <tbody>
+                      <tbody className="divide-y divide-gray-100">
                         {stakingOrders.map((s) => (
-                          <tr key={s.id} className="border-t">
-                            <td className="p-2">{formatCurrency(s.amount)}</td>
-                            <td className="p-2">{s.apy}%</td>
-                            <td className="p-2">{s.lock_days}d</td>
-                            <td className="p-2">
-                              <span className={`px-2 py-1 rounded-full text-xs ${s.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>{s.status}</span>
+                          <tr key={s.id} className="hover:bg-emerald-50/30 transition">
+                            <td className="p-3.5 font-bold text-gray-900 tabular-nums">{formatCurrency(s.amount)}</td>
+                            <td className="p-3.5 font-semibold text-emerald-700">{s.apy}%</td>
+                            <td className="p-3.5 text-gray-700">{s.lock_days}d</td>
+                            <td className="p-3.5">
+                              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${s.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-700'}`}>{s.status}</span>
                             </td>
-                            <td className="p-2">
+                            <td className="p-3.5 text-right">
                               <select
                                 value={s.status}
                                 onChange={(e) => updateStakingStatus(s.id, e.target.value)}
-                                className="border rounded px-2 py-1 text-xs"
+                                className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                               >
                                 <option value="active">Active</option>
                                 <option value="completed">Completed</option>
@@ -1707,40 +1940,40 @@ export default function AdminUsers() {
             )}
 
             {activeTab === 'properties' && (
-              <div>
+              <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
                 {loadingDetails ? (
-                  <p>Loading property investments...</p>
+                  <p className="p-8 text-center text-sm text-gray-500">Loading property investments...</p>
                 ) : propertyInvestments.length === 0 ? (
-                  <p className="text-gray-500">No property investments.</p>
+                  <p className="p-8 text-center text-sm text-gray-400">No property investments for this user.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
-                      <thead className="bg-gray-50"><tr>
-                        <th className="p-2 text-left">Property</th>
-                        <th className="p-2 text-left">Paid</th>
-                        <th className="p-2 text-left">Remaining</th>
-                        <th className="p-2 text-left">Term</th>
-                        <th className="p-2 text-left">Installment</th>
-                        <th className="p-2 text-left">Status</th>
-                        <th className="p-2 text-left">Action</th>
+                      <thead className="bg-gray-50/80 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500"><tr>
+                        <th className="p-3.5 text-left font-semibold">Property</th>
+                        <th className="p-3.5 text-left font-semibold">Paid</th>
+                        <th className="p-3.5 text-left font-semibold">Remaining</th>
+                        <th className="p-3.5 text-left font-semibold">Term</th>
+                        <th className="p-3.5 text-left font-semibold">Installment</th>
+                        <th className="p-3.5 text-left font-semibold">Status</th>
+                        <th className="p-3.5 text-right font-semibold">Action</th>
                       </tr></thead>
-                      <tbody>
+                      <tbody className="divide-y divide-gray-100">
                         {propertyInvestments.map((p) => (
-                          <tr key={p.id} className="border-t">
-                            <td className="p-2">{(p as any).property?.title || 'N/A'}</td>
-                            <td className="p-2">{formatCurrency(p.amount_paid)}</td>
-                            <td className="p-2">{formatCurrency(p.remaining_balance)}</td>
-                            <td className="p-2">{p.term_months ? `${p.term_months}m` : '12m'}</td>
-                            <td className="p-2">{formatCurrency(p.monthly_payment || 0)}/m</td>
-                            <td className="p-2">
-                              <span className={`px-2 py-1 rounded-full text-xs ${p.status === 'active' ? 'bg-green-100 text-green-700' : p.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-700'}`}>{p.status}</span>
+                          <tr key={p.id} className="hover:bg-emerald-50/30 transition">
+                            <td className="p-3.5 font-semibold text-gray-900">{(p as any).property?.title || 'N/A'}</td>
+                            <td className="p-3.5 font-bold text-emerald-700 tabular-nums">{formatCurrency(p.amount_paid)}</td>
+                            <td className="p-3.5 font-semibold text-gray-700 tabular-nums">{formatCurrency(p.remaining_balance)}</td>
+                            <td className="p-3.5 text-gray-600">{p.term_months ? `${p.term_months}m` : '12m'}</td>
+                            <td className="p-3.5 text-gray-700 tabular-nums">{formatCurrency(p.monthly_payment || 0)}/m</td>
+                            <td className="p-3.5">
+                              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${p.status === 'active' ? 'bg-emerald-50 text-emerald-700' : p.status === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-700'}`}>{p.status}</span>
                             </td>
-                            <td className="p-2">
-                              <div className="flex items-center gap-2">
+                            <td className="p-3.5 text-right">
+                              <div className="inline-flex items-center gap-2">
                                 <select
                                   value={p.status}
                                   onChange={(e) => updatePropertyStatus(p.id, e.target.value)}
-                                  className="border rounded px-2 py-1 text-xs"
+                                  className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 >
                                   <option value="pending">Pending</option>
                                   <option value="active">Active</option>
@@ -1749,7 +1982,7 @@ export default function AdminUsers() {
                                 </select>
                                 <button
                                   onClick={() => openEditInvestment(p)}
-                                  className="text-brand hover:text-brand-dark font-medium text-xs px-2 py-1 bg-brand/5 border border-brand/10 rounded transition"
+                                  className="text-emerald-700 hover:text-emerald-900 font-semibold text-xs px-2.5 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg transition"
                                 >
                                   Edit Details
                                 </button>
@@ -1765,17 +1998,16 @@ export default function AdminUsers() {
             )}
 
             {activeTab === 'chat' && (
-              <div className="flex flex-col h-[400px] bg-gray-50 border border-gray-150 rounded-2xl overflow-hidden mb-6">
+              <div className="flex flex-col h-[420px] bg-gray-50/70 border border-gray-200 rounded-2xl overflow-hidden">
                 {/* Message display area */}
-                <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3.5">
+                <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3">
                   {chatMessages.length === 0 ? (
                     <div className="text-center py-12 text-gray-400">
-                      <p className="text-sm font-semibold">No message history with this user</p>
-                      <p className="text-xs text-gray-300 mt-1">Send a message below to start a live support chat.</p>
+                      <p className="text-sm font-semibold text-gray-500">No message history with this user</p>
+                      <p className="text-xs text-gray-400 mt-1">Send a message below to start a live support chat.</p>
                     </div>
                   ) : (
                     chatMessages.map((msg, index) => {
-                      // Messages from selectedUser are Customer (Left). Messages from staff/admin are Support (Right).
                       const isFromCustomer = msg.sender_id === selectedUser?.id;
                       const isFromSupport = !isFromCustomer;
                       const isMe = isFromSupport;
@@ -1790,10 +2022,10 @@ export default function AdminUsers() {
                               <Trash2 size={12} />
                             </button>
                           )}
-                          <div className={`max-w-[80%] rounded-xl px-3 py-2 text-sm shadow-sm relative ${
+                          <div className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm shadow-sm relative ${
                             isMe 
-                              ? 'bg-gray-900 text-white rounded-tr-none' 
-                              : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'
+                              ? 'bg-emerald-600 text-white rounded-tr-sm' 
+                              : 'bg-white text-gray-800 rounded-tl-sm border border-gray-200'
                           }`}>
                             {isFromCustomer && (
                               <div className="flex items-center gap-1 mb-1 text-[10px] font-bold text-gray-500">
@@ -1801,21 +2033,21 @@ export default function AdminUsers() {
                               </div>
                             )}
                             {isFromSupport && (
-                              <div className="flex items-center gap-1 mb-1 text-[10px] font-extrabold text-blue-300">
+                              <div className="flex items-center gap-1 mb-1 text-[10px] font-bold text-emerald-100">
                                 <span>RPM Support</span>
                               </div>
                             )}
                             <p className="leading-relaxed break-words">{msg.body}</p>
-                            <div className="flex items-center justify-end gap-1.5 mt-1 text-[9px] font-medium opacity-60">
+                            <div className={`flex items-center justify-end gap-1.5 mt-1 text-[9px] font-medium ${isMe ? 'text-emerald-100/80' : 'text-gray-400'}`}>
                               <span>
                                 {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                               </span>
                               {isMe && (
                                 <span title={msg.read ? "Read by user" : "Sent"}>
                                   {msg.read ? (
-                                    <CheckCheck size={11} className="text-emerald-300 inline" />
+                                    <CheckCheck size={11} className="text-emerald-200 inline" />
                                   ) : (
-                                    <Check size={11} className="text-white/60 inline" />
+                                    <Check size={11} className="text-white/70 inline" />
                                   )}
                                 </span>
                               )}
@@ -1844,13 +2076,13 @@ export default function AdminUsers() {
                     value={chatText}
                     onChange={e => setChatText(e.target.value)}
                     placeholder="Type support reply..."
-                    className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-slate-900 focus:border-transparent outline-none"
+                    className="flex-1 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-transparent outline-none"
                     disabled={sendingChat}
                   />
                   <button
                     type="submit"
                     disabled={!chatText.trim() || sendingChat}
-                    className="bg-gray-900 hover:bg-gray-800 disabled:bg-gray-200 text-white rounded-xl px-4 py-2 text-xs transition flex items-center justify-center font-bold disabled:text-gray-400"
+                    className="bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-200 text-white rounded-xl px-4 py-2.5 text-xs transition flex items-center justify-center font-bold disabled:text-gray-400"
                   >
                     Send
                   </button>
@@ -1859,16 +2091,27 @@ export default function AdminUsers() {
             )}
 
             {activeTab === 'actions' && (
-              <div className="space-y-6">
-                <div>
-                  <h3 className="text-lg font-semibold mb-2">Send Email</h3>
+              <div className="space-y-5">
+                {/* Direct Email Card */}
+                <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                        <Mail size={18} />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-gray-900">Direct Email</h3>
+                        <p className="text-xs text-gray-500">Sends via RPM Mailer directly to {selectedUser.email}</p>
+                      </div>
+                    </div>
+                  </div>
                   <div className="space-y-3">
                     <div>
                       <label className="block text-xs font-semibold text-gray-500 mb-1">Preset Template</label>
                       <select
                         value={selectedTemplateId}
                         onChange={(e) => handleSelectTemplate(e.target.value)}
-                        className="w-full border border-gray-300 rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-brand"
+                        className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       >
                         <option value="">-- Manual (No Template) --</option>
                         {emailTemplates.map(t => (
@@ -1880,109 +2123,129 @@ export default function AdminUsers() {
                       type="text"
                       value={emailSubject}
                       onChange={(e) => setEmailSubject(e.target.value)}
-                      className="w-full border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-brand"
-                      placeholder="Subject"
+                      className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      placeholder="Email subject"
                     />
                     <textarea
                       value={emailMessage}
                       onChange={(e) => setEmailMessage(e.target.value)}
                       rows={4}
-                      className="w-full border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-brand font-mono text-xs"
+                      className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       placeholder="Message content (supports raw HTML templates)..."
                     />
-                    <div>
+                    <div className="flex justify-end">
                       <button
                         onClick={sendEmail}
                         disabled={sendingEmail}
-                        className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl flex items-center gap-2 disabled:opacity-70"
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition disabled:opacity-70 shadow-sm"
                       >
-                        <Mail size={18} /> {sendingEmail ? 'Sending...' : 'Send Email'}
+                        <Mail size={16} /> {sendingEmail ? 'Sending...' : 'Send Email'}
                       </button>
-                      <p className="text-[10px] text-gray-400 mt-1 font-medium">Sends email notification directly to this user's registered address, using preset HTML formatting.</p>
                     </div>
                   </div>
                 </div>
-                <div>
-                  <h3 className="text-lg font-semibold mb-2">Account Actions</h3>
-                  <div className="flex flex-col gap-3">
-                    <div className="flex flex-wrap gap-3">
-                      <button
-                        onClick={resetPassword}
-                        className="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-xl flex items-center gap-2"
-                      >
-                        <Lock size={18} /> Reset Password
-                      </button>
-                      <button
-                        onClick={generateMagicLink}
-                        className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl flex items-center gap-2"
-                      >
-                        <Key size={18} /> Magic Link
-                      </button>
-                      <button
-                        onClick={async () => {
-                          const ok = await confirmAction({
-      title: 'Delete Member Account',
-      message: `Are you sure you want to permanently delete user account ${selectedUser.name || selectedUser.email}? All account assets, logs, and access will be purged.`,
-      confirmText: 'Delete Account',
-      variant: 'danger',
-    });
-    if (ok) {
-                            toast.loading('Deleting user...', { id: 'delete-user' });
-                            try {
-                              const { error } = await supabase.functions.invoke('admin-action', {
-                                body: {
-                                  action: 'delete-user',
-                                  userId: selectedUser.id
-                                }
-                              });
-                              if (error) throw error;
-                              toast.success('User deleted successfully', { id: 'delete-user' });
-                              setModalOpen(false);
-                              fetchUsers();
-                            } catch (err: any) {
-                              toast.error('Failed to delete user: ' + err.message, { id: 'delete-user' });
-                            }
-                          }
-                        }}
-                        className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl flex items-center gap-2"
-                      >
-                        <Ban size={18} /> Delete Account
-                      </button>
+
+                {/* Credentials & Access Card */}
+                <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                      <Key size={18} />
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 bg-gray-50 border border-gray-100 rounded-xl p-3">
-                      <input
-                        type="text"
-                        value={tempPassword}
-                        onChange={(e) => setTempPassword(e.target.value)}
-                        placeholder="Auto-generate or type a temp password"
-                        className="flex-1 min-w-[180px] px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setTempPassword(generateTempPassword())}
-                        className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-2 rounded-lg text-sm flex items-center gap-1"
-                      >
-                        <Key size={16} /> Generate
-                      </button>
-                      <button
-                        type="button"
-                        onClick={setUserPassword}
-                        disabled={settingPassword}
-                        className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2 disabled:opacity-70"
-                      >
-                        <Lock size={16} /> {settingPassword ? 'Setting...' : 'Set Temp Password'}
-                      </button>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-[10px] text-gray-400 font-medium"><strong className="text-green-600">Set Temp Password:</strong> Directly sets a working password for this user (copied to clipboard). They can log in with it right away and change it later in Settings.</p>
-                      <p className="text-[10px] text-gray-400 font-medium"><strong className="text-amber-600">Reset Password:</strong> Securely generates and copies a password recovery link to the clipboard.</p>
-                      <p className="text-[10px] text-gray-400 font-medium"><strong className="text-blue-600">Magic Link:</strong> Generates and copies a direct, passwordless login link to the clipboard.</p>
-                      <p className="text-[10px] text-gray-400 font-medium"><strong className="text-red-600">Delete Account:</strong> Permanently and irreversibly removes the user and profile database records.</p>
+                    <div>
+                      <h3 className="text-sm font-bold text-gray-900">Credentials & Access</h3>
+                      <p className="text-xs text-gray-500">Issue a temporary password, recovery link, or passwordless login link</p>
                     </div>
                   </div>
+
+                  <div className="flex flex-wrap items-center gap-2 bg-gray-50 border border-gray-200/80 rounded-xl p-3">
+                    <input
+                      type="text"
+                      value={tempPassword}
+                      onChange={(e) => setTempPassword(e.target.value)}
+                      placeholder="Auto-generate or type a temp password"
+                      className="flex-1 min-w-[180px] bg-white px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setTempPassword(generateTempPassword())}
+                      className="bg-white hover:bg-gray-100 border border-gray-200 text-gray-700 px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"
+                    >
+                      <Key size={14} /> Generate
+                    </button>
+                    <button
+                      type="button"
+                      onClick={setUserPassword}
+                      disabled={settingPassword}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-70 transition"
+                    >
+                      <Lock size={14} /> {settingPassword ? 'Setting...' : 'Set Temp Password'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      onClick={resetPassword}
+                      className="flex items-start gap-3 p-3.5 rounded-xl border border-amber-200 bg-amber-50/50 hover:bg-amber-50 text-left transition"
+                    >
+                      <div className="p-2 rounded-lg bg-amber-100 text-amber-700 shrink-0"><Lock size={16} /></div>
+                      <div>
+                        <p className="text-xs font-bold text-gray-900">Reset Password Link</p>
+                        <p className="text-[11px] text-gray-500 mt-0.5">Generates & copies a recovery link to clipboard.</p>
+                      </div>
+                    </button>
+                    <button
+                      onClick={generateMagicLink}
+                      className="flex items-start gap-3 p-3.5 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-50 text-left transition"
+                    >
+                      <div className="p-2 rounded-lg bg-blue-100 text-blue-700 shrink-0"><Key size={16} /></div>
+                      <div>
+                        <p className="text-xs font-bold text-gray-900">Magic Login Link</p>
+                        <p className="text-[11px] text-gray-500 mt-0.5">Generates & copies a passwordless login link.</p>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Danger Zone Card */}
+                <div className="bg-red-50/50 border border-red-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <h4 className="text-sm font-bold text-red-900">Danger Zone</h4>
+                    <p className="text-xs text-red-700/80 mt-0.5">Permanently and irreversibly removes this user and all associated records.</p>
+                  </div>
+                  <button
+                    onClick={async () => {
+                      const ok = await confirmAction({
+                        title: 'Delete Member Account',
+                        message: `Are you sure you want to permanently delete user account ${selectedUser.name || selectedUser.email}? All account assets, logs, and access will be purged.`,
+                        confirmText: 'Delete Account',
+                        variant: 'danger',
+                      });
+                      if (ok) {
+                        toast.loading('Deleting user...', { id: 'delete-user' });
+                        try {
+                          const { error } = await supabase.functions.invoke('admin-action', {
+                            body: {
+                              action: 'delete-user',
+                              userId: selectedUser.id
+                            }
+                          });
+                          if (error) throw error;
+                          toast.success('User deleted successfully', { id: 'delete-user' });
+                          setModalOpen(false);
+                          fetchUsers();
+                        } catch (err: any) {
+                          toast.error('Failed to delete user: ' + err.message, { id: 'delete-user' });
+                        }
+                      }
+                    }}
+                    className="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shrink-0 transition"
+                  >
+                    <Ban size={15} /> Delete Account
+                  </button>
                 </div>
               </div>
             )}
+            </div>
           </div>
         </div>
       )}

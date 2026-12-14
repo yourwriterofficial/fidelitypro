@@ -217,16 +217,20 @@ export default function MyPortfolio() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-12 space-y-8">
-      {/* Header */}
-      <div className="bg-white rounded-3xl border border-gray-200/90 p-6 sm:p-7 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div>
-          <span className="text-[11px] font-bold text-brand uppercase tracking-wider block mb-1">
-            Consolidated Asset Ledger
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+      {/* Executive Portfolio Ledger Hero */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 text-white p-4 sm:p-6 shadow-md border border-emerald-600/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5">
+        <div className="space-y-1.5 sm:space-y-2 max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-100 font-medium">
+            <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[11px] font-semibold text-white">
+              Consolidated Asset Ledger
+            </span>
+            <span className="text-emerald-200/60">·</span>
+            <span className="text-emerald-50">{items.filter(i => i.status === 'active').length} active</span>
+          </div>
+          <h1 className="text-xl sm:text-3xl font-bold text-white tracking-tight">
             My Investment Portfolio
           </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">
+          <p className="text-xs sm:text-sm text-emerald-50/90">
             Unified tracking across Real Estate, Locked Savings, ROI Plans, and P2P Escrows.
           </p>
         </div>
@@ -234,19 +238,19 @@ export default function MyPortfolio() {
         <div className="flex flex-wrap gap-2">
           <Link
             to="/app/properties"
-            className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition flex items-center gap-1.5"
+            className="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/20 text-white border border-white/20 text-xs font-semibold transition flex items-center gap-1.5"
           >
             <Building size={13} /> + Property
           </Link>
           <Link
             to="/app/staking"
-            className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition flex items-center gap-1.5"
+            className="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/20 text-white border border-white/20 text-xs font-semibold transition flex items-center gap-1.5"
           >
             <Lock size={13} /> + Staking
           </Link>
           <Link
             to="/app/invest"
-            className="px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-dark text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
+            className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-[#00674F] text-xs font-semibold transition flex items-center gap-1.5 shadow-sm"
           >
             <TrendingUp size={13} /> + ROI Plan
           </Link>

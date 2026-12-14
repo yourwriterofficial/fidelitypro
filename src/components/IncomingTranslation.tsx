@@ -17,6 +17,7 @@ export interface IncomingTranslationProps {
   messageId?: string;
   currentUserId?: string;
   className?: string;
+  lightBubble?: boolean;
 }
 
 export default function IncomingTranslation({
@@ -26,6 +27,7 @@ export default function IncomingTranslation({
   messageId,
   currentUserId,
   className = '',
+  lightBubble = false,
 }: IncomingTranslationProps) {
   // ── GATING: If user does not have translation gift, render plain text only ──
   if (!hasAccess || !messageText?.trim()) {
@@ -45,6 +47,7 @@ export default function IncomingTranslation({
         messageText={messageText}
         messageId={messageId}
         className={className}
+        lightBubble={lightBubble}
       />
     );
   }
@@ -68,10 +71,12 @@ function OutgoingMessageTranslation({
   messageText,
   messageId,
   className,
+  lightBubble = false,
 }: {
   messageText: string;
   messageId?: string;
   className: string;
+  lightBubble?: boolean;
 }) {
   const sentRecord = getSentTranslation(messageText, messageId);
   const [showEnglish, setShowEnglish] = useState(false);
@@ -120,15 +125,15 @@ function OutgoingMessageTranslation({
     return (
       <div className="space-y-1.5">
         <div>
-          <div className="flex items-center justify-between text-[10px] font-bold text-white/80 uppercase tracking-wider mb-0.5 select-none">
+          <div className={`flex items-center justify-between text-[10px] font-bold uppercase tracking-wider mb-0.5 select-none ${lightBubble ? 'text-slate-600' : 'text-white/80'}`}>
             <span className="flex items-center gap-1">
-              <Languages size={10} className="text-white/90" />
+              <Languages size={10} className={lightBubble ? 'text-slate-600' : 'text-white/90'} />
               <span>English version:</span>
             </span>
             <button
               type="button"
               onClick={() => setShowEnglish(false)}
-              className="text-[9px] text-white/80 hover:text-white underline font-normal transition"
+              className={`text-[9px] underline font-normal transition ${lightBubble ? 'text-slate-600 hover:text-slate-900' : 'text-white/80 hover:text-white'}`}
             >
               Show sent only
             </button>
@@ -140,8 +145,8 @@ function OutgoingMessageTranslation({
         </div>
 
         {/* Smaller text: Language sent */}
-        <div className="pt-1.5 border-t border-white/20 text-[11px] text-white/85">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-white/70 block mb-0.5">
+        <div className={`pt-1.5 border-t text-[11px] ${lightBubble ? 'border-emerald-300/70 text-slate-700' : 'border-white/20 text-white/85'}`}>
+          <span className={`text-[10px] font-semibold uppercase tracking-wider block mb-0.5 ${lightBubble ? 'text-slate-500' : 'text-white/70'}`}>
             Sent {effectiveLangName ? `in ${effectiveLangName}` : 'message'}:
           </span>
           <p className="italic leading-relaxed whitespace-pre-wrap">{messageText}</p>
@@ -161,23 +166,27 @@ function OutgoingMessageTranslation({
           type="button"
           onClick={handleToggleEnglish}
           disabled={loadingEnglish}
-          className="inline-flex items-center gap-1 text-[10px] font-semibold text-white/80 hover:text-white bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded-md transition backdrop-blur-xs disabled:opacity-50"
+          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md transition disabled:opacity-50 ${
+            lightBubble
+              ? 'text-slate-700 hover:text-slate-900 bg-black/5 hover:bg-black/10'
+              : 'text-white/80 hover:text-white bg-white/10 hover:bg-white/20 backdrop-blur-xs'
+          }`}
           title="See English version of what you sent"
         >
           {loadingEnglish ? (
             <>
-              <RefreshCw size={10} className="animate-spin text-white/90" />
+              <RefreshCw size={10} className={`animate-spin ${lightBubble ? 'text-slate-700' : 'text-white/90'}`} />
               <span>Translating...</span>
             </>
           ) : (
             <>
-              <Languages size={10} className="text-white/90" />
+              <Languages size={10} className={lightBubble ? 'text-slate-700' : 'text-white/90'} />
               <span>{effectiveEnglish ? 'See English version' : 'See English version'}</span>
             </>
           )}
         </button>
         {alreadyEnglish && (
-          <span className="text-[10px] text-white/70 italic">Already in English</span>
+          <span className={`text-[10px] italic ${lightBubble ? 'text-slate-500' : 'text-white/70'}`}>Already in English</span>
         )}
       </div>
     </div>

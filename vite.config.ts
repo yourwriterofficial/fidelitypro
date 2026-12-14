@@ -230,16 +230,25 @@ export default defineConfig(({ mode }) => {
 
                 // Log to Supabase email_logs
                 const supabaseUrl = env.VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-                const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-                if (supabaseUrl && supabaseAnonKey) {
+                const supabaseKey = (
+                  env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+                  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+                  env.VITE_SUPABASE_ANON_KEY ||
+                  process.env.VITE_SUPABASE_ANON_KEY ||
+                  ''
+                ).trim();
+                if (supabaseUrl && supabaseKey) {
+                  const logHeaders: Record<string, string> = {
+                    apikey: supabaseKey,
+                    'Content-Type': 'application/json',
+                    Prefer: 'return=minimal',
+                  };
+                  if (!supabaseKey.startsWith('sb_')) {
+                    logHeaders.Authorization = `Bearer ${supabaseKey}`;
+                  }
                   await fetch(`${supabaseUrl}/rest/v1/email_logs`, {
                     method: 'POST',
-                    headers: {
-                      apikey: supabaseAnonKey,
-                      Authorization: `Bearer ${supabaseAnonKey}`,
-                      'Content-Type': 'application/json',
-                      Prefer: 'return=minimal',
-                    },
+                    headers: logHeaders,
                     body: JSON.stringify({
                       recipient: `Support Inbox (From: ${from})`,
                       subject: `[INBOUND] ${subject}`,

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
 import { toast } from 'sonner';
 import {
@@ -26,6 +27,7 @@ import {
   type EmailThread,
   type EmailMailbox,
   SUPPORT_MAILBOXES,
+  hydrateInboxFromSupabase,
   getInboxThreads,
   getInboxThreadById,
   updateInboxThreadStatus,
@@ -189,6 +191,22 @@ export default function AdminSupportInbox() {
   useEffect(() => {
     refreshThreads();
   }, [selectedMailboxId, filterQueue, searchQuery]);
+
+  const location = useLocation();
+  useEffect(() => {
+    const threadParam = new URLSearchParams(location.search).get('thread');
+    if (threadParam) {
+      setSelectedThreadId(threadParam);
+    }
+  }, [location.search]);
+
+  useEffect(() => {
+    void hydrateInboxFromSupabase().then(() => {
+      refreshThreads();
+      const threadParam = new URLSearchParams(location.search).get('thread');
+      if (threadParam) setSelectedThreadId(threadParam);
+    });
+  }, []);
 
   // Load users for autocomplete
   useEffect(() => {

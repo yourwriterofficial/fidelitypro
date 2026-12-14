@@ -7,6 +7,7 @@ import {
   Eye, X, RefreshCw, FileText, Check
 } from 'lucide-react';
 import { sendEmailAndLog, notifyUser } from '../../lib/notify';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface KYCRecord {
   id: string;
@@ -284,23 +285,19 @@ export default function AdminKYC() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <ShieldCheck className="text-brand" size={28} /> KYC Identity Verifications
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Review user passports, national IDs, selfies, and approve compliance levels.
-          </p>
-        </div>
-        <button
-          onClick={fetchKYCRecords}
-          className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-sm transition"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh Queue
-        </button>
-      </div>
+      <AdminPageHeader
+        eyebrow="Compliance & Identity"
+        title="KYC Identity Verifications"
+        subtitle="Review user passports, national IDs, selfies, and approve compliance levels."
+        actions={
+          <button
+            onClick={fetchKYCRecords}
+            className="flex items-center gap-2 px-4 py-2.5 bg-white/15 border border-white/20 rounded-xl text-xs sm:text-sm font-bold text-white hover:bg-white/25 transition backdrop-blur-sm"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh Queue
+          </button>
+        }
+      />
 
       {/* KPI Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

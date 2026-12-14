@@ -6,6 +6,7 @@ import {
   RefreshCw, Check, X, Search, Plus, Edit2, Lock
 } from 'lucide-react';
 import { notifyUser } from '../../lib/notify';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface P2POrder {
   id: string;
@@ -253,36 +254,37 @@ export default function AdminP2P() {
   });
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">P2P Escrow & OTC Desk Management</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Review live $100k+ P2P conversion requests, release escrow, and manage verified institutional merchants.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => {
-              setEditingMerchant(null);
-              setMName('');
-              setMAsset('USDT');
-              setMCurrency('USDT (TRC20/ERC20)');
-              setMRate('1.00');
-              setMMin('100000');
-              setMMax('5000000');
-              setShowMerchantModal(true);
-            }}
-            className="px-4 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5"
-          >
-            <Plus size={15} /> Add OTC Merchant
-          </button>
-          <button onClick={() => { fetchOrders(); fetchMerchants(); }} className="p-2.5 bg-white border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50">
-            <RefreshCw size={15} />
-          </button>
-        </div>
-      </div>
+    <div className="space-y-6 pb-12">
+      <AdminPageHeader
+        eyebrow="Institutional OTC"
+        title="P2P Escrow & OTC Desk"
+        subtitle="Review live $100k+ P2P conversion requests, release escrow, and manage verified institutional merchants."
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                setEditingMerchant(null);
+                setMName('');
+                setMAsset('USDT');
+                setMCurrency('USDT (TRC20/ERC20)');
+                setMRate('1.00');
+                setMMin('100000');
+                setMMax('5000000');
+                setShowMerchantModal(true);
+              }}
+              className="px-4 py-2.5 bg-white text-emerald-900 hover:bg-emerald-50 rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5"
+            >
+              <Plus size={15} /> Add OTC Merchant
+            </button>
+            <button
+              onClick={() => { fetchOrders(); fetchMerchants(); }}
+              className="p-2.5 bg-white/15 border border-white/20 rounded-xl text-white hover:bg-white/25 transition backdrop-blur-sm"
+            >
+              <RefreshCw size={15} />
+            </button>
+          </div>
+        }
+      />
 
       {/* Orders Section */}
       <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden space-y-4">

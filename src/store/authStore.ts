@@ -6,6 +6,7 @@ export interface Profile {
   id: string;
   name: string;
   email: string;
+  username?: string | null;
   wallet_balance: number;
   is_admin: boolean;
   banned: boolean;
@@ -25,6 +26,9 @@ export interface Profile {
   browser_language?: string;
   preferred_translation_lang?: string;
   last_seen?: string;
+  deactivation_warning_enabled?: boolean | null;
+  deactivation_warning_hours?: number | null;
+  deactivation_warning_message?: string | null;
 }
 
 interface AuthState {

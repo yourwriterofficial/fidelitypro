@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Edit, Save, X, Eye, Mail, Code2, FileText, RefreshCw } from 'lucide-react';
 import { sendEmailAndLog } from '../../lib/notify';
 import { useAuthStore } from '../../store/authStore';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface Template {
   id: string; name: string; subject: string;
@@ -274,16 +275,20 @@ export default function EmailTemplates() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Email Templates</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Edit system email templates · Use <code className="bg-gray-100 px-1 rounded text-xs">{'{{variable}}'}</code> placeholders</p>
-        </div>
-        <button onClick={handleSeedTemplates} disabled={seeding}
-          className="bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-medium transition disabled:opacity-60 shadow-sm">
-          <RefreshCw size={15} className={seeding ? 'animate-spin' : ''} /> Seed / Reset Defaults
-        </button>
-      </div>
+      <AdminPageHeader
+        eyebrow="Mailer Templates"
+        title="Email Templates"
+        subtitle="Edit system email templates · Use {{variable}} placeholders"
+        actions={
+          <button
+            onClick={handleSeedTemplates}
+            disabled={seeding}
+            className="bg-white/15 hover:bg-white/25 text-white border border-white/20 px-4 py-2.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-bold transition disabled:opacity-60 backdrop-blur-sm"
+          >
+            <RefreshCw size={15} className={seeding ? 'animate-spin' : ''} /> Seed / Reset Defaults
+          </button>
+        }
+      />
 
       {loading && templates.length === 0 ? (
         <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="animate-pulse h-20 bg-gray-100 rounded-2xl" />)}</div>

@@ -4,9 +4,10 @@
 // magic links, and setting a temporary password an admin can hand to a user.
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { getSupabasePublishableKey, getSupabaseSecretKey } from '../_shared/keys.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
-const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const SERVICE_ROLE_KEY = getSupabaseSecretKey();
 
 const supabaseAdmin = createClient(
   SUPABASE_URL,
@@ -36,7 +37,7 @@ serve(async (req: Request) => {
     }
 
     const token = authHeader.replace('Bearer ', '');
-    const callerClient = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY')!);
+    const callerClient = createClient(SUPABASE_URL, getSupabasePublishableKey());
     
     const { data: { user: caller }, error: authError } = await callerClient.auth.getUser(token);
     if (authError || !caller) {

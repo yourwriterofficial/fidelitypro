@@ -2,8 +2,9 @@ import { confirmAction } from '../../components/ui/ConfirmDialog';
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { toast } from 'sonner';
-import { Send, Trash, RefreshCw, ShieldAlert, CheckCircle2, XCircle, BellOff } from 'lucide-react';
-import { notifyUsers } from '../../lib/notify';
+import { Send, Trash, RefreshCw, ShieldAlert, CheckCircle2, XCircle, BellOff, Mail } from 'lucide-react';
+import { notifyUsers, sendEmailsToUsers } from '../../lib/notify';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface UserProfile {
   id: string;
@@ -32,6 +33,7 @@ export default function AdminNotifications() {
   const [message, setMessage] = useState('');
   const [type, setType] = useState('info');
   const [link, setLink] = useState('');
+  const [alsoSendEmail, setAlsoSendEmail] = useState(false);
   const [sending, setSending] = useState(false);
 
   // Segmentation
@@ -136,19 +138,48 @@ export default function AdminNotifications() {
     }
     setSending(true);
     try {
-      await notifyUsers(targetUsers, {
+      const notifyRes = await notifyUsers(targetUsers, {
         title,
         message,
         type: type as any,
         link: link || undefined,
       });
-      toast.success(`Successfully dispatched notification to ${targetUsers.length} users`);
+
+      let emailSummary = '';
+      if (alsoSendEmail) {
+        const safeTitle = title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const safeMsg = message.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
+        const actionUrl = link
+          ? (link.startsWith('http') ? link : `${window.location.origin}${link.startsWith('/') ? '' : '/'}${link}`)
+          : `${window.location.origin}/app/notifications`;
+        const emailHtml = `
+          <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
+            <h2 style="color:#00674F;margin-top:0;">${safeTitle}</h2>
+            <p style="color:#374151;line-height:1.6;">${safeMsg}</p>
+            <a href="${actionUrl}" style="display:inline-block;background:#00674F;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px;">
+              Open in RPM
+            </a>
+          </div>
+        `;
+        const emailRes = await sendEmailsToUsers(targetUsers, type as any, title, emailHtml);
+        emailSummary = ` · Email: ${emailRes.sent} sent` +
+          (emailRes.skippedByPref > 0 ? `, ${emailRes.skippedByPref} skipped by user preference` : '') +
+          (emailRes.failed > 0 ? `, ${emailRes.failed} failed` : '');
+      }
+
+      if (!notifyRes.pushOk) {
+        toast.warning(`In-app saved for ${notifyRes.inserted} user(s), but push failed: ${notifyRes.pushError}${emailSummary}`);
+      } else {
+        toast.success(`Notification dispatched to ${notifyRes.inserted} user(s)${emailSummary}`);
+      }
+
       setTitle('');
       setMessage('');
       setLink('');
       setSegment('all');
+      await fetchDeliveries();
     } catch (err: any) {
-      toast.error(err.message);
+      toast.error(err.message || 'Failed to dispatch notification');
     } finally {
       setSending(false);
     }
@@ -168,19 +199,20 @@ export default function AdminNotifications() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Broadcast Notifications</h1>
-          <p className="text-gray-500 text-sm mt-1">Send targeted in-app alerts and push notifications to user segments.</p>
-        </div>
-        <button 
-          onClick={fetchData}
-          className="p-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition shrink-0 flex items-center gap-2 text-sm text-gray-600 font-semibold"
-        >
-          <RefreshCw size={15} /> Refresh List
-        </button>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-6 pb-8">
+      <AdminPageHeader
+        eyebrow="Alerts & Broadcasts"
+        title="Broadcast Notifications"
+        subtitle="Send targeted in-app alerts, web push notifications, and optional email alerts to user segments."
+        actions={
+          <button
+            onClick={fetchData}
+            className="px-4 py-2.5 bg-white/15 border border-white/20 rounded-xl hover:bg-white/25 transition shrink-0 flex items-center gap-2 text-xs sm:text-sm text-white font-bold backdrop-blur-sm"
+          >
+            <RefreshCw size={15} /> Refresh List
+          </button>
+        }
+      />
 
       <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
         <div className="flex items-center gap-3 px-6 py-4 border-b bg-gray-50/50">
@@ -233,7 +265,11 @@ export default function AdminNotifications() {
               <label className="block text-sm font-semibold text-gray-700 mb-1.5">Alert Level Type</label>
               <select
                 value={type}
-                onChange={(e) => setType(e.target.value)}
+                onChange={(e) => {
+                  const nextType = e.target.value;
+                  setType(nextType);
+                  if (nextType === 'alert') setAlsoSendEmail(true);
+                }}
                 className="w-full border rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
               >
                 <option value="info">Information (Blue)</option>
@@ -290,7 +326,7 @@ export default function AdminNotifications() {
           )}
 
           {segment !== 'all' && segment !== 'custom' && (
-            <div className="bg-amber-55/10 border border-amber-200/50 rounded-xl p-4 flex items-start gap-3">
+            <div className="bg-amber-50 border border-amber-200/70 rounded-xl p-4 flex items-start gap-3">
               <div className="p-1 rounded bg-amber-100 text-amber-600 mt-0.5"><ShieldAlert size={14} /></div>
               <div>
                 <p className="text-xs font-semibold text-amber-800 uppercase tracking-wider">Target Summary</p>
@@ -301,11 +337,22 @@ export default function AdminNotifications() {
             </div>
           )}
 
-          <div className="flex justify-end pt-2 border-t">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t">
+            <label className="inline-flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={alsoSendEmail}
+                onChange={(e) => setAlsoSendEmail(e.target.checked)}
+                className="rounded text-brand border-gray-300 focus:ring-brand w-4 h-4"
+              />
+              <Mail size={15} className="text-brand shrink-0" />
+              <span className="font-medium">Also send Email alert</span>
+              <span className="text-xs text-gray-400">(respects user email preferences)</span>
+            </label>
             <button
               type="submit"
               disabled={sending}
-              className="bg-brand hover:bg-brand-dark text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 transition disabled:opacity-70 text-sm shadow-sm"
+              className="bg-brand hover:bg-brand-dark text-white px-6 py-2.5 rounded-xl font-bold flex items-center justify-center gap-2 transition disabled:opacity-70 text-sm shadow-sm"
             >
               <Send size={16} /> {sending ? 'Dispatching...' : 'Send Broadcast'}
             </button>

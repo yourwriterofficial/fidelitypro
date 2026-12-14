@@ -2483,6 +2483,51 @@ export const VERIFIED_ADDITIONAL_PROPERTIES: Property[] = [
 
 const normalizeKey = (s?: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+const VERIFIED_HOUSE_FALLBACK_IMAGES = [
+  'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800',
+  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800',
+  'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=800',
+  'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?w=800',
+  'https://images.unsplash.com/photo-1600585154526-990dced4db0d?w=800',
+  'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?w=800',
+  'https://images.unsplash.com/photo-1600573472591-ee6b68d14c68?w=800',
+  'https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?w=800',
+  'https://images.unsplash.com/photo-1600563438938-a9a27216b4f5?w=800',
+  'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800',
+  'https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=800',
+  'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=800',
+  'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=800',
+  'https://images.unsplash.com/photo-1570129477492-45c003edd2be?w=800',
+  'https://images.unsplash.com/photo-1605276374104-dee2a0ed3cd6?w=800',
+];
+
+const VERIFIED_CAR_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=800';
+
+const BROKEN_IMAGE_HOSTS = ['westerlycolorado.com', 'lifeatpaintedprairie.com', 'photo-1775318289640-69007323374a'];
+
+function sanitizePropertyImages(urls: string[] | undefined, category: string, seedKey: string): string[] {
+  const hash = Array.from(seedKey).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const pool = VERIFIED_HOUSE_FALLBACK_IMAGES;
+  const fallbackForIndex = (idx: number) =>
+    category === 'Car'
+      ? VERIFIED_CAR_FALLBACK_IMAGE
+      : pool[(hash + idx) % pool.length];
+
+  if (!urls || urls.length === 0) {
+    return category === 'Car'
+      ? [VERIFIED_CAR_FALLBACK_IMAGE]
+      : [pool[hash % pool.length], pool[(hash + 1) % pool.length], pool[(hash + 2) % pool.length]];
+  }
+
+  return urls.map((u, idx) => {
+    const lower = (u || '').toLowerCase();
+    if (!u || BROKEN_IMAGE_HOSTS.some((h) => lower.includes(h))) {
+      return fallbackForIndex(idx);
+    }
+    return u;
+  });
+}
+
 export function applyPropertyOverrides(property: Property): Property {
   let override = VERIFIED_HOUSE_OVERRIDES[property.id] || VERIFIED_CAR_OVERRIDES[property.id];
 
@@ -2504,16 +2549,21 @@ export function applyPropertyOverrides(property: Property): Property {
     }
   }
 
-  if (!override) return property;
+  const merged = override
+    ? {
+        ...property,
+        ...override,
+        year: override.year ? Number(override.year) : (property.year ? Number(property.year) : undefined),
+        mileage: override.mileage ? Number(override.mileage) : (property.mileage ? Number(property.mileage) : undefined),
+        monthly_payment: override.monthly_payment ?? property.monthly_payment,
+        price: override.price ?? property.price,
+        property_url: override.property_url ?? property.property_url,
+        image_urls: override.image_urls ?? property.image_urls,
+      }
+    : property;
 
   return {
-    ...property,
-    ...override,
-    year: override.year ? Number(override.year) : (property.year ? Number(property.year) : undefined),
-    mileage: override.mileage ? Number(override.mileage) : (property.mileage ? Number(property.mileage) : undefined),
-    monthly_payment: override.monthly_payment ?? property.monthly_payment,
-    price: override.price ?? property.price,
-    property_url: override.property_url ?? property.property_url,
-    image_urls: override.image_urls ?? property.image_urls,
+    ...merged,
+    image_urls: sanitizePropertyImages(merged.image_urls, merged.category || 'House', merged.id || merged.title || 'rpm'),
   };
 }

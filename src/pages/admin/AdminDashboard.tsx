@@ -3,9 +3,10 @@ import { supabase } from '../../lib/supabaseClient';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { Users, Package, DollarSign, ShoppingCart, Lock, Building, Gift, Bell, UserPlus, Activity } from 'lucide-react';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState({
@@ -155,52 +156,63 @@ export default function AdminDashboard() {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
   };
 
-  if (loading) return <div>Loading dashboard...</div>;
+  if (loading) return (
+    <div className="space-y-4">
+      <div className="h-28 rounded-3xl bg-emerald-900/10 animate-pulse" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[...Array(8)].map((_, i) => <div key={i} className="h-24 rounded-2xl bg-gray-100 animate-pulse" />)}
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-        <h1 className="text-2xl md:text-3xl font-bold">Admin Dashboard</h1>
-        <button
-          onClick={() => setShowCreateUser(true)}
-          className="bg-brand hover:bg-brand-dark text-white px-4 py-2 rounded-xl flex items-center gap-2 shrink-0"
-        >
-          <UserPlus size={20} /> Create User
-        </button>
-      </div>
+      <AdminPageHeader
+        eyebrow="Platform Overview"
+        title="Admin Dashboard"
+        subtitle="Real-time portfolio metrics, user growth, and operational activity across RPM."
+        actions={
+          <button
+            onClick={() => setShowCreateUser(true)}
+            className="bg-white text-emerald-900 hover:bg-emerald-50 px-4 py-2.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-bold transition shadow-sm"
+          >
+            <UserPlus size={16} /> Create User
+          </button>
+        }
+      />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-        <div className="bg-white rounded-2xl shadow-sm border p-4 flex items-center gap-3">
-          <div className="p-2 bg-blue-100 rounded-xl text-blue-600"><Users size={24} /></div>
-          <div><p className="text-xs text-gray-500">Users</p><p className="text-xl font-bold">{stats.totalUsers}</p></div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-4 flex items-center gap-3 hover:border-emerald-200 transition">
+          <div className="p-2.5 bg-blue-50 rounded-xl text-blue-600 shrink-0"><Users size={22} /></div>
+          <div className="min-w-0"><p className="text-xs text-gray-500 font-medium truncate">Users</p><p className="text-lg sm:text-xl font-extrabold text-gray-900 tabular-nums">{stats.totalUsers}</p></div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm border p-4 flex items-center gap-3">
-          <div className="p-2 bg-purple-100 rounded-xl text-purple-600"><ShoppingCart size={24} /></div>
-          <div><p className="text-xs text-gray-500">Orders</p><p className="text-xl font-bold">{stats.totalOrders}</p></div>
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-4 flex items-center gap-3 hover:border-emerald-200 transition">
+          <div className="p-2.5 bg-purple-50 rounded-xl text-purple-600 shrink-0"><ShoppingCart size={22} /></div>
+          <div className="min-w-0"><p className="text-xs text-gray-500 font-medium truncate">Orders</p><p className="text-lg sm:text-xl font-extrabold text-gray-900 tabular-nums">{stats.totalOrders}</p></div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm border p-4 flex items-center gap-3">
-          <div className="p-2 bg-green-100 rounded-xl text-green-600"><DollarSign size={24} /></div>
-          <div><p className="text-xs text-gray-500">Invested</p><p className="text-xl font-bold">{formatCurrency(stats.totalInvested)}</p></div>
+        <div className="bg-white rounded-2xl shadow-sm border border-emerald-200/80 p-4 flex items-center gap-3 hover:border-emerald-300 transition">
+          <div className="p-2.5 bg-emerald-50 rounded-xl text-emerald-600 shrink-0"><DollarSign size={22} /></div>
+          <div className="min-w-0"><p className="text-xs text-gray-500 font-medium truncate">Invested</p><p className="text-lg sm:text-xl font-extrabold text-emerald-700 tabular-nums truncate">{formatCurrency(stats.totalInvested)}</p></div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm border p-4 flex items-center gap-3">
-          <div className="p-2 bg-yellow-100 rounded-xl text-yellow-600"><Package size={24} /></div>
-          <div><p className="text-xs text-gray-500">Pending Withdrawals</p><p className="text-xl font-bold">{stats.pendingWithdrawals}</p></div>
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-4 flex items-center gap-3 hover:border-emerald-200 transition">
+          <div className="p-2.5 bg-amber-50 rounded-xl text-amber-600 shrink-0"><Package size={22} /></div>
+          <div className="min-w-0"><p className="text-xs text-gray-500 font-medium truncate">Pending Withdrawals</p><p className="text-lg sm:text-xl font-extrabold text-gray-900 tabular-nums">{stats.pendingWithdrawals}</p></div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm border p-4 flex items-center gap-3">
-          <div className="p-2 bg-indigo-100 rounded-xl text-indigo-600"><Lock size={24} /></div>
-          <div><p className="text-xs text-gray-500">Active Staking</p><p className="text-xl font-bold">{stats.activeStaking}</p></div>
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-4 flex items-center gap-3 hover:border-emerald-200 transition">
+          <div className="p-2.5 bg-indigo-50 rounded-xl text-indigo-600 shrink-0"><Lock size={22} /></div>
+          <div className="min-w-0"><p className="text-xs text-gray-500 font-medium truncate">Active Staking</p><p className="text-lg sm:text-xl font-extrabold text-gray-900 tabular-nums">{stats.activeStaking}</p></div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm border p-4 flex items-center gap-3">
-          <div className="p-2 bg-orange-100 rounded-xl text-orange-600"><Building size={24} /></div>
-          <div><p className="text-xs text-gray-500">Property Investments</p><p className="text-xl font-bold">{stats.propertyInvestments}</p></div>
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-4 flex items-center gap-3 hover:border-emerald-200 transition">
+          <div className="p-2.5 bg-orange-50 rounded-xl text-orange-600 shrink-0"><Building size={22} /></div>
+          <div className="min-w-0"><p className="text-xs text-gray-500 font-medium truncate">Property Investments</p><p className="text-lg sm:text-xl font-extrabold text-gray-900 tabular-nums">{stats.propertyInvestments}</p></div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm border p-4 flex items-center gap-3">
-          <div className="p-2 bg-pink-100 rounded-xl text-pink-600"><Gift size={24} /></div>
-          <div><p className="text-xs text-gray-500">Referrals</p><p className="text-xl font-bold">{stats.totalReferrals}</p></div>
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-4 flex items-center gap-3 hover:border-emerald-200 transition">
+          <div className="p-2.5 bg-pink-50 rounded-xl text-pink-600 shrink-0"><Gift size={22} /></div>
+          <div className="min-w-0"><p className="text-xs text-gray-500 font-medium truncate">Referrals</p><p className="text-lg sm:text-xl font-extrabold text-gray-900 tabular-nums">{stats.totalReferrals}</p></div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm border p-4 flex items-center gap-3">
-          <div className="p-2 bg-cyan-100 rounded-xl text-cyan-600"><Bell size={24} /></div>
-          <div><p className="text-xs text-gray-500">Announcements</p><p className="text-xl font-bold">{stats.announcements}</p></div>
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-4 flex items-center gap-3 hover:border-emerald-200 transition">
+          <div className="p-2.5 bg-teal-50 rounded-xl text-teal-600 shrink-0"><Bell size={22} /></div>
+          <div className="min-w-0"><p className="text-xs text-gray-500 font-medium truncate">Announcements</p><p className="text-lg sm:text-xl font-extrabold text-gray-900 tabular-nums">{stats.announcements}</p></div>
         </div>
       </div>
 

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { toast } from 'sonner';
 import { Plus, Edit, Trash } from 'lucide-react';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface Product {
   id: string;
@@ -94,10 +95,19 @@ export default function AdminStaking() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-        <h1 className="text-2xl md:text-3xl font-bold">Staking Products</h1>
-        <button onClick={() => { setShowForm(true); setEditing(null); setForm({ name: '', description: '', min_amount: '', max_amount: '', apy: '', lock_days: '', early_withdrawal_penalty: '0', status: 'active' }); }} className="bg-brand text-white px-4 py-2 rounded-xl flex items-center gap-2"><Plus size={20} /> New</button>
-      </div>
+      <AdminPageHeader
+        eyebrow="Yield Vaults"
+        title="Staking Products"
+        subtitle="Configure lock-up durations, APY tiers, and early withdrawal penalties."
+        actions={
+          <button
+            onClick={() => { setShowForm(true); setEditing(null); setForm({ name: '', description: '', min_amount: '', max_amount: '', apy: '', lock_days: '', early_withdrawal_penalty: '0', status: 'active' }); }}
+            className="bg-white text-emerald-900 hover:bg-emerald-50 px-4 py-2.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-bold transition shadow-sm"
+          >
+            <Plus size={16} /> New Staking Tier
+          </button>
+        }
+      />
 
       {showForm && (
         <div className="bg-white rounded-2xl shadow-sm border p-6">

@@ -68,10 +68,19 @@ export default function HistoryPage() {
   const totalPages = Math.ceil(totalCount / limit);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 px-4 py-8 pb-12">
-      <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Transaction History</h1>
-        <p className="text-gray-500 text-sm mt-1">Review all your account debits, credits, and investments.</p>
+    <div className="max-w-6xl mx-auto space-y-6 px-4 py-6 pb-12">
+      <div className="rounded-2xl bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 p-4 sm:p-6 text-white shadow-md border border-emerald-600/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="space-y-1 sm:space-y-1.5">
+          <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-white">
+            Audit Ledger
+          </span>
+          <h1 className="text-xl sm:text-3xl font-bold text-white tracking-tight">Transaction History</h1>
+          <p className="text-emerald-50/90 text-xs sm:text-sm">Review all your account debits, credits, and investments.</p>
+        </div>
+        <div className="bg-white/15 border border-white/20 rounded-xl px-4 py-2 text-right backdrop-blur-xs self-start sm:self-auto">
+          <span className="text-[10px] text-emerald-100 uppercase font-semibold block">Total Records</span>
+          <span className="text-base font-bold text-white tabular-nums">{totalCount}</span>
+        </div>
       </div>
 
       {/* Tabs */}

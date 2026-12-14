@@ -239,25 +239,25 @@ export default function P2P() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-8 pb-14">
-      {/* Header Banner */}
-      <div className="bg-white rounded-3xl border border-gray-200/90 p-6 sm:p-7 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div>
-          <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider block mb-1">
+      {/* Executive OTC Liquidity Hero */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 text-white p-4 sm:p-6 shadow-md border border-emerald-600/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5">
+        <div className="space-y-1.5 sm:space-y-2 max-w-2xl">
+          <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-white">
             Over-The-Counter Liquidity Desk
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-            P2P Express & Escrow Exchange
+          <h1 className="text-xl sm:text-3xl font-bold text-white tracking-tight">
+            P2P Express &amp; Escrow Exchange
           </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">
+          <p className="text-xs sm:text-sm text-emerald-50/90">
             Convert liquid USD wallet balance to cryptocurrency or international bank wires with 0% platform fee.
           </p>
         </div>
 
-        <div className="bg-gray-900 text-white px-5 py-3 rounded-2xl flex items-center gap-3 shadow-md">
-          <Wallet size={18} className="text-teal-400 shrink-0" />
+        <div className="bg-white/15 border border-white/20 text-white px-5 py-3 rounded-xl flex items-center gap-3 backdrop-blur-xs shrink-0 self-start lg:self-auto">
+          <Wallet size={18} className="text-emerald-200 shrink-0" />
           <div>
-            <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Available Liquidity</span>
-            <span className="text-base font-extrabold tabular-nums text-emerald-400">{fmt(walletBalance)}</span>
+            <span className="text-[10px] text-emerald-100 font-semibold uppercase tracking-wider block">Available Liquidity</span>
+            <span className="text-base font-bold tabular-nums text-white">{fmt(walletBalance)}</span>
           </div>
         </div>
       </div>
@@ -551,39 +551,39 @@ export default function P2P() {
 
           {/* Right Column: Escrow Steps & OTC Guarantee (5 cols) */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="bg-gray-900 text-white rounded-3xl p-6 shadow-xl border border-gray-800 space-y-5">
+            <div className="bg-white text-slate-900 rounded-2xl p-6 shadow-xs border border-slate-200/80 space-y-5">
               <div className="flex items-center gap-2">
-                <ShieldCheck size={20} className="text-emerald-400" />
-                <h3 className="font-bold text-base">Institutional P2P Escrow</h3>
+                <ShieldCheck size={20} className="text-brand" />
+                <h3 className="font-bold text-base text-slate-900">Institutional P2P Escrow</h3>
               </div>
 
-              <div className="space-y-4 text-xs text-gray-300">
+              <div className="space-y-4 text-xs text-slate-600">
                 <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center shrink-0 mt-0.5">1</div>
+                  <div className="w-6 h-6 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold flex items-center justify-center shrink-0 mt-0.5">1</div>
                   <div>
-                    <strong className="text-white block">Escrow Lock</strong>
+                    <strong className="text-slate-900 block">Escrow Lock</strong>
                     Your USD funds are frozen securely in the institutional escrow pool. The counterparty merchant cannot withdraw until you receive payment.
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-400 font-bold flex items-center justify-center shrink-0 mt-0.5">2</div>
+                  <div className="w-6 h-6 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-bold flex items-center justify-center shrink-0 mt-0.5">2</div>
                   <div>
-                    <strong className="text-white block">Counterparty Dispatches Transfer</strong>
+                    <strong className="text-slate-900 block">Counterparty Dispatches Transfer</strong>
                     The verified OTC liquidity provider initiates direct delivery to your verified address or bank.
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-purple-500/20 text-purple-400 font-bold flex items-center justify-center shrink-0 mt-0.5">3</div>
+                  <div className="w-6 h-6 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold flex items-center justify-center shrink-0 mt-0.5">3</div>
                   <div>
-                    <strong className="text-white block">Automated Release</strong>
+                    <strong className="text-slate-900 block">Automated Release</strong>
                     Once the transaction completes on ledger/wire, escrow settles cleanly.
                   </div>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-gray-800 flex justify-between items-center text-xs">
-                <span className="text-gray-400">Escrow Success Rate:</span>
-                <span className="font-bold text-emerald-400">99.98%</span>
+              <div className="pt-3 border-t border-slate-100 flex justify-between items-center text-xs">
+                <span className="text-slate-500">Escrow Success Rate:</span>
+                <span className="font-bold text-brand">99.98%</span>
               </div>
             </div>
 

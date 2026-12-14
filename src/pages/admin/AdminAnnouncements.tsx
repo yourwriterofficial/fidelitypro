@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { toast } from 'sonner';
 import { confirmAction } from '../../components/ui/ConfirmDialog';
 import { Plus, Edit, Trash, Pin, X, Megaphone } from 'lucide-react';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface Announcement {
   id: string; title: string; content: string; image_url: string;
@@ -59,16 +60,19 @@ export default function AdminAnnouncements() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Announcements</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{announcements.length} total · {announcements.filter(a => a.is_pinned).length} pinned</p>
-        </div>
-        <button onClick={() => { setShowForm(true); setEditing(null); setForm(emptyForm); }}
-          className="bg-brand hover:bg-brand-dark text-white px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-semibold shadow-sm transition">
-          <Plus size={16} /> New Announcement
-        </button>
-      </div>
+      <AdminPageHeader
+        eyebrow="Investor Bulletins"
+        title="Announcements"
+        subtitle={`${announcements.length} total · ${announcements.filter(a => a.is_pinned).length} pinned`}
+        actions={
+          <button
+            onClick={() => { setShowForm(true); setEditing(null); setForm(emptyForm); }}
+            className="bg-white text-emerald-900 hover:bg-emerald-50 px-4 py-2.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-bold shadow-sm transition"
+          >
+            <Plus size={16} /> New Announcement
+          </button>
+        }
+      />
 
       {showForm && (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">

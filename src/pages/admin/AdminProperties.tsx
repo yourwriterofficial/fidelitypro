@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { toast } from 'sonner';
 import { Plus, Edit, Trash, X, Building2, Link2, ArrowRight } from 'lucide-react';
 import { applyPropertyOverrides, VERIFIED_ADDITIONAL_PROPERTIES } from '../../data/verifiedProperties';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 const CATEGORY_SUGGESTIONS = ['House', 'Apartment', 'Land', 'Car', 'Business', 'Other'];
 
@@ -266,13 +267,19 @@ export default function AdminProperties() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold">Listings</h1>
-          <p className="text-sm text-gray-400 mt-0.5">Post houses, cars, land, or any item for installment purchase.</p>
-        </div>
-        <button onClick={openNew} className="bg-brand text-white px-4 py-2 rounded-xl flex items-center gap-2 shrink-0 self-start sm:self-auto"><Plus size={20} /> New</button>
-      </div>
+      <AdminPageHeader
+        eyebrow="Real Estate & Assets"
+        title="Property Listings"
+        subtitle="Post houses, cars, land, or commercial assets for installment purchase."
+        actions={
+          <button
+            onClick={openNew}
+            className="bg-white text-emerald-900 hover:bg-emerald-50 px-4 py-2.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-bold transition shadow-sm"
+          >
+            <Plus size={16} /> New Listing
+          </button>
+        }
+      />
 
       {showForm && (
         <div className="bg-white rounded-2xl shadow-sm border p-4 md:p-6 space-y-5">

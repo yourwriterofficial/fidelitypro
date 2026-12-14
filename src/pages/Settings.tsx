@@ -42,6 +42,7 @@ export default function Settings() {
 
   // Profile Information
   const [name, setName] = useState(profile?.name || '');
+  const [username, setUsername] = useState(profile?.username || '');
   const [profileLoading, setProfileLoading] = useState(false);
 
   // Password & Security
@@ -370,10 +371,25 @@ export default function Settings() {
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile) return;
+    const cleanUsername = username.trim().replace(/^@+/, '').toLowerCase();
+    if (cleanUsername && !/^[a-z0-9_]{3,24}$/.test(cleanUsername)) {
+      toast.error('Username must be 3–24 characters using letters, numbers, or underscores.');
+      return;
+    }
     setProfileLoading(true);
     try {
-      const { error } = await supabase.from('profiles').update({ name }).eq('id', profile.id);
-      if (error) throw error;
+      const { error } = await supabase
+        .from('profiles')
+        .update({ name, username: cleanUsername || null })
+        .eq('id', profile.id);
+      if (error) {
+        if (error.code === '23505') {
+          toast.error('That @username is already taken. Please choose another.');
+          return;
+        }
+        throw error;
+      }
+      setUsername(cleanUsername);
       await refreshProfile();
       toast.success('Profile updated successfully');
     } catch (err: any) {
@@ -560,6 +576,22 @@ export default function Settings() {
               </div>
 
               <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">Username (@handle)</label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs font-bold">@</span>
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={e => setUsername(e.target.value.replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase())}
+                    maxLength={24}
+                    className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-2xl text-xs font-semibold focus:ring-2 focus:ring-brand focus:border-transparent"
+                    placeholder="your_username"
+                  />
+                </div>
+                <p className="text-[11px] text-gray-400 mt-1">People you know can find you in Messages using @{username || 'your_username'}.</p>
+              </div>
+
+              <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">Registered Email</label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
@@ -591,7 +623,7 @@ export default function Settings() {
       {activeTab === 'kyc' && (
         <div className="space-y-6">
           {/* Level Comparison Hero Card */}
-          <div className="bg-gradient-to-r from-gray-900 via-slate-900 to-emerald-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-gray-800">
+          <div className="bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 text-white rounded-2xl p-5 sm:p-7 shadow-md border border-emerald-600/30">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div>
                 <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block mb-1">

@@ -6,9 +6,10 @@
 // No hardcoded fallback on purpose: a real private key baked into source is
 // permanently readable by anyone with repo access, including in git history.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { getSupabaseSecretKey } from '../_shared/keys.ts';
 
 const SUPABASE_URL        = Deno.env.get('SUPABASE_URL')!;
-const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const SUPABASE_SERVICE_KEY = getSupabaseSecretKey();
 
 let VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY');
 if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.length !== 87) {
@@ -76,7 +77,22 @@ async function sendOne(sub: { endpoint: string; p256dh: string; auth: string }, 
     body,
   });
 
-  return { ok: res.ok || res.status === 201, gone: res.status === 404 || res.status === 410 };
+  const ok = res.ok || res.status === 201;
+  let detail = '';
+  if (!ok) {
+    try {
+      detail = (await res.text()).trim().slice(0, 180);
+    } catch {
+      detail = '';
+    }
+  }
+
+  return {
+    ok,
+    gone: res.status === 403 || res.status === 404 || res.status === 410,
+    status: res.status,
+    detail,
+  };
 }
 
 // ── Encrypt payload (Web Push encryption — RFC 8291 / 8188) ──────────────────
@@ -263,7 +279,7 @@ Deno.serve(async (req) => {
   await Promise.all(subs.map(async (s) => {
     try {
       const encBody = await encryptPayload(payload, s.p256dh, s.auth);
-      const { ok, gone } = await sendOne({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, encBody);
+      const { ok, gone, status, detail } = await sendOne({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, encBody);
       if (ok) sent++;
       if (gone) toDelete.push(s.id);
       deliveries.push({
@@ -271,7 +287,7 @@ Deno.serve(async (req) => {
         user_id: s.user_id,
         channel: 'push',
         status: ok ? 'sent' : 'failed',
-        error: ok ? null : 'Push service rejected the request',
+        error: ok ? null : `Push service rejected (${status})${detail ? `: ${detail}` : ''}`,
       });
     } catch (e) {
       console.error('Push send error', e);

@@ -442,3 +442,15 @@ entrypoint = "./functions/signup/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/signup/*.html" ]
+
+[functions.vapid-key]
+verify_jwt = false
+
+[functions.send-email]
+verify_jwt = false
+
+[functions.send-push]
+verify_jwt = false
+
+[functions.daily-payout]
+verify_jwt = false

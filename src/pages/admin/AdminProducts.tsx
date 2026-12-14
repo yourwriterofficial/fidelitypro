@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { toast } from 'sonner';
 import { Plus, Edit, Trash } from 'lucide-react';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface Product {
   id: string;
@@ -115,15 +116,19 @@ export default function AdminProducts() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-        <h1 className="text-2xl md:text-3xl font-bold">Products</h1>
-        <button
-          onClick={() => { setShowForm(true); setEditing(null); setForm({ name: '', description: '', min_invest: '', max_invest: '', daily_return: '', duration_days: '', status: 'active' }); }}
-          className="bg-brand text-white px-4 py-2 rounded-xl flex items-center gap-2"
-        >
-          <Plus size={20} /> New Product
-        </button>
-      </div>
+      <AdminPageHeader
+        eyebrow="Investment Catalog"
+        title="Products"
+        subtitle="Manage fixed-term investment tiers, daily return rates, and allocation limits."
+        actions={
+          <button
+            onClick={() => { setShowForm(true); setEditing(null); setForm({ name: '', description: '', min_invest: '', max_invest: '', daily_return: '', duration_days: '', status: 'active' }); }}
+            className="bg-white text-emerald-900 hover:bg-emerald-50 px-4 py-2.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-bold transition shadow-sm"
+          >
+            <Plus size={16} /> New Product
+          </button>
+        }
+      />
 
       {showForm && (
         <div className="bg-white rounded-2xl shadow-sm border p-6">

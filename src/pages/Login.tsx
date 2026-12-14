@@ -8,7 +8,7 @@ import { useAuthStore, fetchProfileWithTimeout, saveCache, getCachedProfile } fr
 export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, profile, isAdmin, loading: authLoading } = useAuthStore();
+  const { user, profile, loading: authLoading } = useAuthStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -21,9 +21,9 @@ export default function Login() {
   // Guard against interfering when the user is actively submitting a login form
   useEffect(() => {
     if (!authLoading && user && profile && !loading && !verifyingOtp) {
-      navigate(isAdmin ? '/admin' : '/app', { replace: true });
+      navigate('/app', { replace: true });
     }
-  }, [user, profile, isAdmin, authLoading, loading, verifyingOtp, navigate]);
+  }, [user, profile, authLoading, loading, verifyingOtp, navigate]);
 
   useEffect(() => {
     const urlEmail = searchParams.get('email');
@@ -55,9 +55,8 @@ export default function Login() {
     try {
       if (method === 'password') {
         await useAuthStore.getState().signIn(cleanEmail, password);
-        const { isAdmin: isAdminUser } = useAuthStore.getState();
         toast.success('Welcome back!');
-        navigate(isAdminUser ? '/admin' : '/app', { replace: true });
+        navigate('/app', { replace: true });
       } else if (method === 'magic') {
         const { error: otpError } = await supabase.auth.signInWithOtp({
           email: cleanEmail,
@@ -124,9 +123,8 @@ export default function Login() {
         loading: false,
       });
 
-      const isAdminUser = profile?.is_admin || false;
       toast.success('Welcome back!');
-      navigate(isAdminUser ? '/admin' : '/app', { replace: true });
+      navigate('/app', { replace: true });
     } catch (err: any) {
       const msg = err.message || 'Invalid or expired verification code. Please request a new one.';
       setError(msg);

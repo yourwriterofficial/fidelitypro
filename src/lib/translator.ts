@@ -108,7 +108,7 @@ export async function saveReadingLanguage(lang: string, userId?: string): Promis
     try {
       await supabase
         .from('profiles')
-        .update({ preferred_reading_lang: lang, preferred_translation_lang: lang })
+        .update({ preferred_translation_lang: lang })
         .eq('id', userId);
     } catch {
       // Non-fatal

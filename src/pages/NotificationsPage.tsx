@@ -33,9 +33,15 @@ export default function NotificationsPage() {
   const limit = 10;
 
   useEffect(() => {
-    if (user?.id) {
-      fetchNotifications();
-    }
+    if (!user?.id) return;
+    fetchNotifications();
+  }, [user?.id, filter, page]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const onUpdated = () => { void fetchNotifications(); };
+    window.addEventListener('rpm_notifications_updated', onUpdated);
+    return () => window.removeEventListener('rpm_notifications_updated', onUpdated);
   }, [user?.id, filter, page]);
 
   const fetchNotifications = async () => {
@@ -78,19 +84,24 @@ export default function NotificationsPage() {
       const { error } = await supabase.from('notifications').update({ read: true }).eq('id', id);
       if (error) throw error;
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+      window.dispatchEvent(new Event('rpm_notifications_updated'));
     } catch (err: any) {
       toast.error('Failed to mark as read');
     }
   };
 
   const markAllAsRead = async () => {
-    const unread = notifications.filter(n => !n.read).map(n => n.id);
-    if (unread.length === 0) return;
+    if (!user?.id) return;
     try {
-      const { error } = await supabase.from('notifications').update({ read: true }).in('id', unread);
+      const { error } = await supabase
+        .from('notifications')
+        .update({ read: true })
+        .eq('user_id', user.id)
+        .eq('read', false);
       if (error) throw error;
       setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-      toast.success('All marked as read');
+      window.dispatchEvent(new Event('rpm_notifications_updated'));
+      toast.success('All notifications marked as read');
     } catch (err: any) {
       toast.error('Failed to mark all as read');
     }
@@ -102,6 +113,7 @@ export default function NotificationsPage() {
       if (error) throw error;
       setNotifications(prev => prev.filter(n => n.id !== id));
       setTotalCount(prev => Math.max(0, prev - 1));
+      window.dispatchEvent(new Event('rpm_notifications_updated'));
       toast.success('Notification deleted');
     } catch (err: any) {
       toast.error('Failed to delete notification');
@@ -111,16 +123,19 @@ export default function NotificationsPage() {
   const totalPages = Math.ceil(totalCount / limit);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Notification Center</h1>
-          <p className="text-gray-500 text-sm mt-1">Review activity reports, system notices, and transactions.</p>
+    <div className="max-w-5xl mx-auto space-y-6 px-4 py-6 pb-12">
+      <div className="rounded-2xl bg-gradient-to-br from-[#00674F] via-emerald-700 to-teal-800 p-4 sm:p-6 text-white shadow-md border border-emerald-600/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+        <div className="space-y-1 sm:space-y-1.5">
+          <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-white">
+            Activity &amp; Alerts
+          </span>
+          <h1 className="text-xl sm:text-3xl font-bold text-white tracking-tight">Notification Center</h1>
+          <p className="text-emerald-50/90 text-xs sm:text-sm">Review activity reports, system notices, and transactions.</p>
         </div>
         {notifications.some(n => !n.read) && (
           <button
             onClick={markAllAsRead}
-            className="p-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition shrink-0 flex items-center gap-2 text-sm text-gray-600 font-semibold"
+            className="px-4 py-2.5 bg-white hover:bg-emerald-50 text-[#00674F] rounded-xl transition shrink-0 flex items-center gap-2 text-xs font-semibold shadow-sm self-start sm:self-auto"
           >
             <CheckCheck size={15} /> Mark All as Read
           </button>

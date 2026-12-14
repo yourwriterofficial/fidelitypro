@@ -14,9 +14,17 @@ async function resolveVapidPublicKey(): Promise<string> {
     _vapidKeyPromise = (async () => {
       try {
         const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-        const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+        const publishableKey = (
+          (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ||
+          (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+          ''
+        ).trim();
+        const headers: Record<string, string> = { apikey: publishableKey };
+        if (publishableKey && !publishableKey.startsWith('sb_')) {
+          headers.Authorization = `Bearer ${publishableKey}`;
+        }
         const res = await fetch(`${supabaseUrl}/functions/v1/vapid-key`, {
-          headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+          headers,
         });
         if (!res.ok) throw new Error('Failed to fetch VAPID key');
         const { publicKey } = await res.json() as { publicKey: string };

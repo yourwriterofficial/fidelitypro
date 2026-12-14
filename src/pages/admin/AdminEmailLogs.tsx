@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { toast } from 'sonner';
 import { Search, Mail, Eye, X, Calendar, RefreshCw } from 'lucide-react';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 interface EmailLog {
   id: string;
@@ -58,19 +59,20 @@ export default function AdminEmailLogs() {
   const totalPages = Math.ceil(totalCount / limit);
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Outbound Email Logs</h1>
-          <p className="text-gray-500 text-sm mt-1">Audit and troubleshoot system-generated email dispatches.</p>
-        </div>
-        <button 
-          onClick={() => { setPage(1); fetchLogs(); }}
-          className="p-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition shrink-0 flex items-center gap-2 text-sm text-gray-600 font-semibold"
-        >
-          <RefreshCw size={15} /> Refresh Logs
-        </button>
-      </div>
+    <div className="max-w-6xl mx-auto space-y-6 pb-8">
+      <AdminPageHeader
+        eyebrow="Delivery Audit"
+        title="Outbound Email Logs"
+        subtitle="Audit and troubleshoot system-generated email dispatches."
+        actions={
+          <button
+            onClick={() => { setPage(1); fetchLogs(); }}
+            className="px-4 py-2.5 bg-white/15 border border-white/20 rounded-xl hover:bg-white/25 transition shrink-0 flex items-center gap-2 text-xs sm:text-sm text-white font-bold backdrop-blur-sm"
+          >
+            <RefreshCw size={15} /> Refresh Logs
+          </button>
+        }
+      />
 
       {/* Filter panel */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col md:flex-row gap-3">

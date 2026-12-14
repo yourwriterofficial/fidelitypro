@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { useAuthStore } from '../../store/authStore';
 import { notifyUser } from '../../lib/notify';
 import { toast } from 'sonner';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 import {
   CheckCircle2,
   XCircle,
@@ -281,30 +282,22 @@ export default function AdminStatements() {
   ];
 
   return (
-    <div className="p-6 space-y-6 min-h-screen bg-gray-50">
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="p-2.5 bg-[#00674F]/10 rounded-xl">
-            <FileText className="w-6 h-6 text-[#00674F]" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">Statement Print Requests</h1>
-            <p className="text-sm text-gray-500 mt-0.5">
-              Review and action user account statement print requests.
-            </p>
-          </div>
-        </div>
-
-        <button
-          onClick={() => navigate('/admin/receipts')}
-          className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl flex items-center gap-2 transition text-xs font-bold shrink-0 shadow-sm"
-          title="Legal Disbursement Receipts Desk (Dean McMahon, Esq.)"
-        >
-          <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>Disbursement Receipts</span>
-        </button>
-      </div>
+    <div className="space-y-6">
+      <AdminPageHeader
+        eyebrow="Compliance & Records"
+        title="Statement Print Requests"
+        subtitle="Review and action user account statement print requests."
+        actions={
+          <button
+            onClick={() => navigate('/admin/receipts')}
+            className="bg-white/15 hover:bg-white/25 text-white border border-white/20 px-4 py-2.5 rounded-xl flex items-center gap-2 transition text-xs font-bold shrink-0 backdrop-blur-sm"
+            title="Legal Disbursement Receipts Desk (Dean McMahon, Esq.)"
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-200" />
+            <span>Disbursement Receipts</span>
+          </button>
+        }
+      />
 
       {/* ── Stat Cards ─────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

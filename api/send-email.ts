@@ -136,16 +136,25 @@ export default async function handler(req: Request) {
     // Log audit to Supabase email_logs
     try {
       const supabaseUrl = process.env.VITE_SUPABASE_URL;
-      const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY;
-      if (supabaseUrl && supabaseAnonKey) {
+      const supabaseKey = (
+        process.env.SUPABASE_SECRET_KEY ||
+        process.env.SUPABASE_SERVICE_ROLE_KEY ||
+        process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+        process.env.VITE_SUPABASE_ANON_KEY ||
+        ''
+      ).trim();
+      if (supabaseUrl && supabaseKey) {
+        const logHeaders: Record<string, string> = {
+          apikey: supabaseKey,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        };
+        if (!supabaseKey.startsWith('sb_')) {
+          logHeaders.Authorization = `Bearer ${supabaseKey}`;
+        }
         await fetch(`${supabaseUrl}/rest/v1/email_logs`, {
           method: 'POST',
-          headers: {
-            apikey: supabaseAnonKey,
-            Authorization: `Bearer ${supabaseAnonKey}`,
-            'Content-Type': 'application/json',
-            Prefer: 'return=minimal',
-          },
+          headers: logHeaders,
           body: JSON.stringify({
             recipient: finalRecipient,
             subject: effectiveSubject,

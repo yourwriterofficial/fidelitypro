@@ -13,6 +13,7 @@ import PWAUpdater from './components/PWAUpdater';
 import InstallPWAPrompt from './components/InstallPWAPrompt';
 import PageLoader from './components/PageLoader';
 import ConfirmDialog from './components/ui/ConfirmDialog';
+import HolidaySnowfall from './components/HolidaySnowfall';
 import { triggerPassiveHeartbeat } from './lib/heartbeat';
 
 // ── Lazy-loaded Public Pages ──────────────────────────────────────────────────
@@ -65,9 +66,8 @@ const AdminAnnouncements = lazy(() => import('./pages/admin/AdminAnnouncements')
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
 const AdminStatements = lazy(() => import('./pages/admin/AdminStatements'));
 const AdminReceipts = lazy(() => import('./pages/admin/AdminReceipts'));
-const AdminSupportInbox = lazy(() => import('./pages/admin/AdminSupportInbox'));
+const AdminUnifiedInbox = lazy(() => import('./pages/admin/AdminUnifiedInbox'));
 const AdminActivityLogs = lazy(() => import('./pages/admin/AdminActivityLogs'));
-const AdminChat = lazy(() => import('./pages/admin/AdminChat'));
 const AdminP2P = lazy(() => import('./pages/admin/AdminP2P'));
 
 function App() {
@@ -87,6 +87,7 @@ function App() {
     <QueryProvider>
       <ErrorBoundary>
         <BrowserRouter>
+          <HolidaySnowfall />
           <Toaster position="top-center" richColors theme="light" />
           <ConfirmDialog />
           <PushAutoSubscriber />
@@ -150,13 +151,13 @@ function App() {
                     <Route path="notifications" element={<AdminNotifications />} />
                     <Route path="email-templates" element={<EmailTemplates />} />
                     <Route path="email-logs" element={<AdminEmailLogs />} />
-                    <Route path="inbox" element={<AdminSupportInbox />} />
+                    <Route path="inbox" element={<AdminUnifiedInbox />} />
                     <Route path="announcements" element={<AdminAnnouncements />} />
                     <Route path="statements" element={<AdminStatements />} />
                     <Route path="receipts" element={<AdminReceipts />} />
                     <Route path="settings" element={<AdminSettings />} />
                     <Route path="logs" element={<AdminActivityLogs />} />
-                    <Route path="chat" element={<AdminChat />} />
+                    <Route path="chat" element={<AdminUnifiedInbox />} />
                   </Route>
                 </Route>
               </Route>
