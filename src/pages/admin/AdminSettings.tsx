@@ -462,19 +462,19 @@ export default function AdminSettings() {
             </span>
           </div>
           <p className="text-xs text-gray-500 mt-1">
-            Display gentle falling snow and seasonal accents across the platform during holiday periods (auto-activates Dec 1 – Jan 7 or custom dates).
+            Display subtle seasonal particles across the platform during active holidays (Christmas &amp; New Year, Valentine&apos;s Day, Easter, Eid, or custom dates).
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700">Activation Mode</label>
+              <label className="block text-sm font-medium text-gray-700">Master Switch</label>
               <select
                 value={holidaySettings.mode}
                 onChange={(e) => setHolidaySettings({ ...holidaySettings, mode: e.target.value as HolidaySettings['mode'] })}
                 className="w-full border rounded-xl px-4 py-2 mt-1 bg-white focus:ring-2 focus:ring-brand"
               >
-                <option value="auto">Auto (Holiday Dates)</option>
-                <option value="on">Always On</option>
-                <option value="off">Off</option>
+                <option value="auto">Auto (Holiday Calendar)</option>
+                <option value="on">Always On (Force)</option>
+                <option value="off">Off (Disabled)</option>
               </select>
             </div>
             <div>
@@ -484,9 +484,13 @@ export default function AdminSettings() {
                 onChange={(e) => setHolidaySettings({ ...holidaySettings, theme: e.target.value as HolidaySettings['theme'] })}
                 className="w-full border rounded-xl px-4 py-2 mt-1 bg-white focus:ring-2 focus:ring-brand"
               >
+                <option value="auto">Auto (Match Active Holiday)</option>
                 <option value="snowfall">Winter Snowfall</option>
                 <option value="winter_gold">Winter Gold</option>
-                <option value="new_year">New Year Celebration</option>
+                <option value="new_year">New Year Sparkles</option>
+                <option value="valentine_hearts">Valentine&apos;s Hearts</option>
+                <option value="easter_pastel">Easter Pastels</option>
+                <option value="eid_gold">Eid Gold &amp; Emerald</option>
               </select>
             </div>
             <div>
@@ -500,6 +504,38 @@ export default function AdminSettings() {
                 <option value="medium">Medium</option>
                 <option value="festive">Festive</option>
               </select>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-gray-100">
+            <label className="block text-sm font-medium text-gray-700 mb-2">Enabled Auto-Holidays</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {(
+                [
+                  { key: 'christmas_new_year', label: 'Christmas & New Year (Dec 1 – Jan 7)' },
+                  { key: 'valentines', label: "Valentine's Day (Feb 13 – 14)" },
+                  { key: 'easter', label: 'Easter (Good Friday – Mon)' },
+                  { key: 'eid', label: 'Eid al-Fitr & Eid al-Adha' },
+                ] as const
+              ).map(({ key, label }) => (
+                <label key={key} className="flex items-center gap-2 text-xs font-medium text-gray-700 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={holidaySettings.enabledHolidays?.[key] ?? true}
+                    onChange={(e) =>
+                      setHolidaySettings({
+                        ...holidaySettings,
+                        enabledHolidays: {
+                          ...holidaySettings.enabledHolidays,
+                          [key]: e.target.checked,
+                        },
+                      })
+                    }
+                    className="rounded border-gray-300 text-brand focus:ring-brand"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
             </div>
           </div>
 
