@@ -19,6 +19,7 @@ import { getSentTranslation, saveSentTranslation } from '../lib/translator';
 import type { EmailThread } from '../lib/supportInboxService';
 import { fetchUserSupportEmailThreads } from '../lib/unifiedInboxSync';
 import SupportEmailThreadView from '../components/inbox/SupportEmailThreadView';
+import { useChatTextSize } from '../lib/chatTextSize';
 
 interface SupportMessage {
   id: string;
@@ -99,6 +100,7 @@ export default function Chat() {
     setSearchParams(isAdminPreview ? { view: 'user', ...next } : next);
   };
   const { subscribed, subscribe, unsubscribe } = usePushNotifications(profile?.id);
+  const { textSize, cycleTextSize, textSizeClass, textSizeLabel } = useChatTextSize();
 
   // Left Sidebar Tab: 'chats' | 'network' | 'support'
   const [sidebarTab, setSidebarTab] = useState<'chats' | 'network' | 'support'>('chats');
@@ -789,41 +791,41 @@ export default function Chat() {
 
   if (showAdminDesk) {
     return (
-      <div className="space-y-2">
-        <div className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between text-xs font-semibold rounded-2xl shadow-sm">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            Viewing as Admin: Support Tickets Desk
+      <div className="flex-1 min-h-0 flex flex-col gap-2">
+        <div className="bg-slate-900 text-white px-3 sm:px-4 py-2 flex items-center justify-between gap-2 text-xs font-semibold rounded-none sm:rounded-2xl shadow-sm shrink-0">
+          <span className="flex items-center gap-1.5 truncate">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+            <span className="truncate">Viewing as Admin: Support Tickets Desk</span>
           </span>
           <button 
             onClick={() => setSearchParams({ view: 'user' })}
-            className="px-3 py-1 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs font-bold transition shadow-xs"
+            className="px-2.5 sm:px-3 py-1 bg-white/15 hover:bg-white/25 text-white rounded-xl text-[11px] sm:text-xs font-bold transition shadow-xs shrink-0 whitespace-nowrap"
           >
-            Preview Member Inbox & Network →
+            Preview Member Inbox →
           </button>
         </div>
-        <AdminChat />
+        <AdminChat className="flex-1 min-h-0" />
       </div>
     );
   }
 
   return (
-    <div className="w-full min-w-0 flex-1 flex flex-col h-[calc(100dvh-150px)] lg:h-[calc(100dvh-120px)] min-h-[580px] mb-16 md:mb-0">
+    <div className="w-full min-w-0 flex-1 flex flex-col min-h-0 h-full md:h-[calc(100dvh-120px)] md:min-h-[580px]">
       {profile?.is_admin && (
-        <div className="bg-amber-500 text-slate-950 px-4 py-1.5 rounded-2xl mb-2 flex items-center justify-between text-xs font-bold shadow-xs shrink-0">
-          <span>Admin Preview: Member Inbox & Network View</span>
+        <div className="bg-amber-500 text-slate-950 px-3 sm:px-4 py-1.5 rounded-none sm:rounded-2xl mb-0 sm:mb-2 flex items-center justify-between gap-2 text-xs font-bold shadow-xs shrink-0">
+          <span className="truncate">Admin Preview: Member Inbox &amp; Network View</span>
           <button 
             onClick={() => setSearchParams({})}
-            className="underline hover:text-white"
+            className="underline hover:text-white shrink-0 whitespace-nowrap"
           >
             Return to Admin Desk →
           </button>
         </div>
       )}
-      <div className="w-full min-w-0 flex-1 bg-white border border-slate-200 shadow-sm rounded-2xl flex overflow-hidden">
+      <div className="w-full min-w-0 flex-1 min-h-0 bg-white border-y md:border border-slate-200 md:shadow-sm rounded-none md:rounded-2xl flex overflow-hidden">
       
       {/* ── LEFT COLUMN: WHATSAPP-STYLE CHATS SIDEBAR ──────────────── */}
-      <div className={`w-full min-w-0 md:w-[290px] lg:w-[340px] xl:w-[370px] border-r border-slate-200 flex flex-col shrink-0 bg-white ${
+      <div className={`w-full min-w-0 md:w-[290px] lg:w-[340px] xl:w-[370px] md:border-r border-slate-200 flex flex-col shrink-0 bg-white ${
         mobileView === 'chat' ? 'hidden md:flex' : 'flex'
       }`}>
 
@@ -880,13 +882,13 @@ export default function Chat() {
             {/* Always-visible WhatsApp-style Search Bar */}
             <div className="px-3 py-2 border-b border-slate-100 bg-white">
               <div className="relative">
-                <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
+                <Search size={14} className="absolute left-3 top-3 md:top-2.5 text-slate-400" />
                 <input
                   type="text"
                   value={chatFilter}
                   onChange={e => setChatFilter(e.target.value)}
                   placeholder="Search or start new chat"
-                  className="w-full pl-9 pr-3 py-1.5 bg-[#f0f2f5] rounded-lg text-xs text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[#00a884]"
+                  className="w-full pl-9 pr-3 py-2 md:py-1.5 bg-[#f0f2f5] rounded-lg text-base md:text-xs text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[#00a884]"
                 />
               </div>
             </div>
@@ -1377,14 +1379,15 @@ export default function Chat() {
         ) : (
           <>
             {/* WhatsApp-style Chat Pane Header */}
-            <div className="bg-[#f0f2f5] border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-2 text-slate-900 shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="bg-[#f0f2f5] border-b border-slate-200 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 text-slate-900 shrink-0">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button
                   onClick={() => setMobileView('list')}
-                  className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 md:hidden shrink-0"
+                  className="p-2 -ml-1 hover:bg-slate-200/60 rounded-lg text-slate-600 md:hidden shrink-0"
                   title="Back to conversation list"
+                  aria-label="Back to conversation list"
                 >
-                  <ArrowLeft size={17} />
+                  <ArrowLeft size={18} />
                 </button>
 
                 {activeChat === 'support' ? (
@@ -1433,29 +1436,48 @@ export default function Chat() {
                 )}
               </div>
 
-              {/* Push Alerts for Support */}
-              {activeChat === 'support' && (
+              {/* Header Actions: Text Size + Push Alerts */}
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
-                  onClick={handlePushToggle}
-                  title={subscribed ? "Push notifications active" : "Enable push alerts"}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition border shrink-0 ${
-                    subscribed
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70'
+                  type="button"
+                  onClick={cycleTextSize}
+                  title={`${textSizeLabel} (tap to resize)`}
+                  aria-label={`${textSizeLabel} (tap to resize)`}
+                  className={`px-2 py-1.5 rounded-xl text-xs font-bold transition border shrink-0 flex items-center gap-1 ${
+                    textSize !== 'sm'
+                      ? 'bg-[#00a884] text-white border-[#00a884]'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  {subscribed ? <Bell size={13} className="shrink-0" /> : <BellOff size={13} className="shrink-0" />}
-                  <span className="hidden sm:inline whitespace-nowrap">{subscribed ? 'Push Alerts Active' : 'Enable Push Alerts'}</span>
+                  <span>Aa</span>
+                  {textSize !== 'sm' && (
+                    <span className="text-[10px] uppercase">{textSize}</span>
+                  )}
                 </button>
-              )}
+
+                {activeChat === 'support' && (
+                  <button
+                    onClick={handlePushToggle}
+                    title={subscribed ? "Push notifications active" : "Enable push alerts"}
+                    className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition border shrink-0 ${
+                      subscribed
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {subscribed ? <Bell size={13} className="shrink-0" /> : <BellOff size={13} className="shrink-0" />}
+                    <span className="hidden sm:inline whitespace-nowrap">{subscribed ? 'Push Alerts Active' : 'Enable Push Alerts'}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* WhatsApp-style Chat Canvas */}
-            <div className="flex-1 overflow-y-auto overscroll-contain p-4 md:p-6 space-y-2.5 bg-[#efeae2]">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-2.5 sm:p-4 md:p-5 space-y-1.5 bg-[#efeae2]">
               
               {/* Direct Chat Privacy & Relationship Card */}
               {activeChat !== 'support' && activeFriend && (
-                <div className="max-w-md mx-auto bg-white border border-gray-200/80 rounded-2xl p-3.5 text-center shadow-xs space-y-1 mb-4">
+                <div className="max-w-md mx-auto bg-white border border-gray-200/80 rounded-2xl p-3 sm:p-3.5 text-center shadow-xs space-y-1 mb-3 sm:mb-4">
                   <div className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-1">
                     <Lock size={14} />
                   </div>
@@ -1470,21 +1492,21 @@ export default function Chat() {
 
               {/* Support Welcome banner */}
               {activeChat === 'support' && (
-                <div className="max-w-[85%] mx-auto bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm text-center mb-6">
-                  <div className="w-10 h-10 bg-brand/10 text-brand rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
-                    <HelpCircle size={20} />
+                <div className="max-w-full sm:max-w-[85%] mx-auto bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-slate-200/70 shadow-sm text-center mb-3 sm:mb-6">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 bg-brand/10 text-brand rounded-2xl flex items-center justify-center mx-auto mb-2 sm:mb-3 shadow-inner">
+                    <HelpCircle size={18} />
                   </div>
-                  <h3 className="font-bold text-slate-800 text-sm">How can we assist your portfolio today?</h3>
-                  <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                  <h3 className="font-bold text-slate-800 text-xs sm:text-sm">How can we assist your portfolio today?</h3>
+                  <p className="text-[11px] sm:text-xs text-slate-500 mt-1 sm:mt-1.5 leading-relaxed">
                     Our executive support team is available 24/7 to assist with deposits, staking yields, property conveyance, or P2P escrow settlements.
                   </p>
-                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <div className="mt-3 sm:mt-4 flex flex-wrap justify-center gap-1.5 sm:gap-2">
                     {SMART_SUGGESTIONS.map(s => (
                       <button
                         key={s}
                         type="button"
                         onClick={() => setText(s)}
-                        className="px-3 py-1.5 bg-slate-100 hover:bg-brand hover:text-white rounded-xl text-xs font-semibold text-gray-700 transition"
+                        className="px-2.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-brand hover:text-white rounded-xl text-[11px] sm:text-xs font-semibold text-gray-700 transition text-left"
                       >
                         {s}
                       </button>
@@ -1504,29 +1526,29 @@ export default function Chat() {
                 const showDateDivider = !prevMsg || isDifferentDay(prevMsg.created_at, msg.created_at);
 
                 return (
-                  <div key={msg.id || index} className="space-y-3">
+                  <div key={msg.id || index} className="space-y-1.5">
                     {showDateDivider && (
-                      <div className="flex items-center justify-center my-3 select-none">
-                        <span className="bg-slate-200/70 text-slate-600 text-[11px] font-semibold px-3 py-0.5 rounded-full shadow-xs border border-slate-300/60">
+                      <div className="flex items-center justify-center my-2 select-none">
+                        <span className="bg-slate-200/80 text-slate-600 text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full shadow-xs border border-slate-300/60">
                           {formatChatDateSeparator(msg.created_at)}
                         </span>
                       </div>
                     )}
                     <div className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[85%] md:max-w-[72%] min-w-[85px] rounded-xl px-3.5 py-2 shadow-xs text-sm break-words whitespace-pre-wrap ${
+                      <div className={`max-w-[78%] sm:max-w-[68%] min-w-[60px] rounded-lg px-2.5 py-1.5 shadow-xs ${textSizeClass} break-words whitespace-pre-wrap ${
                         isMe
                           ? 'bg-[#d9fdd3] text-slate-900 rounded-tr-none'
                           : 'bg-white text-slate-900 rounded-tl-none'
                       }`}>
                         {isSupportMode && isFromSupport && (
                           <div className="flex items-center gap-1 mb-0.5">
-                            <span className="text-[11px] font-bold text-[#00a884]">RPM Support</span>
-                            <CheckCircle2 size={11} className="text-[#00a884]" />
+                            <span className="text-[10.5px] font-bold text-[#00a884]">RPM Support</span>
+                            <CheckCircle2 size={10} className="text-[#00a884]" />
                           </div>
                         )}
                         {isSupportMode && !isFromSupport && !isMe && (
                           <div className="flex items-center gap-1 mb-0.5">
-                            <span className="text-[11px] font-bold text-slate-600">Customer</span>
+                            <span className="text-[10.5px] font-bold text-slate-600">Customer</span>
                           </div>
                         )}
                         <IncomingTranslation
@@ -1535,20 +1557,20 @@ export default function Chat() {
                           messageId={msg.id}
                           isMe={isMe}
                           currentUserId={profile?.id}
-                          className="leading-relaxed"
+                          className={textSizeClass}
                           lightBubble={true}
                         />
 
-                        <div className="flex items-center justify-end gap-1 mt-1">
-                          <span className="text-[10px] tabular-nums text-slate-500">
+                        <div className="flex items-center justify-end gap-1 mt-0.5">
+                          <span className="text-[9.5px] leading-none tabular-nums text-slate-500">
                             {formatMessageTime(msg.created_at)}
                           </span>
                           {isMe && (
                             <span className="shrink-0">
                               {msg.read ? (
-                                <CheckCheck size={14} className="text-[#53bdeb]" />
+                                <CheckCheck size={13} className="text-[#53bdeb]" />
                               ) : (
-                                <Check size={14} className="text-slate-400" />
+                                <Check size={13} className="text-slate-400" />
                               )}
                             </span>
                           )}
@@ -1568,12 +1590,12 @@ export default function Chat() {
               onSendDirectly={(translated) => handleSendMessage(translated)}
               partnerLanguageHint={activeFriend?.browser_language}
               currentUserId={profile?.id}
-              className="px-4 pt-3 pb-1 bg-white border-t border-slate-100"
+              className="px-3 sm:px-4 pt-2 sm:pt-3 pb-1 bg-white border-t border-slate-100"
             />
             {/* WhatsApp-style Input Bar */}
             <form
               onSubmit={(e) => { e.preventDefault(); }}
-              className="px-4 py-2.5 bg-[#f0f2f5] border-t border-slate-200 flex gap-2.5 items-end shrink-0"
+              className="px-3 sm:px-4 py-2 sm:py-2.5 bg-[#f0f2f5] border-t border-slate-200 flex gap-2 sm:gap-2.5 items-end shrink-0"
             >
               <textarea
                 rows={1}
@@ -1586,7 +1608,7 @@ export default function Chat() {
                   }
                 }}
                 placeholder={activeChat === 'support' ? "Type a message to Support..." : `Message ${activeFriend?.name || 'contact'}`}
-                className="flex-1 bg-white border border-slate-200/80 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#00a884] resize-none max-h-40 overflow-y-auto [field-sizing:content]"
+                className="flex-1 bg-white border border-slate-200/80 rounded-xl px-3.5 sm:px-4 py-2 sm:py-2.5 text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-[#00a884] resize-none max-h-40 overflow-y-auto [field-sizing:content]"
                 disabled={sending}
               />
               <button
@@ -1605,7 +1627,7 @@ export default function Chat() {
       {/* ── MODAL: FIND & ADD USERS (PEOPLE YOU KNOW) ─────────────────────── */}
       {showAddUserModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-gray-100 pb-3">
               <div className="flex items-center gap-2">
                 <UserPlus size={18} className="text-brand" />
@@ -1685,7 +1707,7 @@ export default function Chat() {
                   onChange={e => setSearchQuery(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleSearchUsers()}
                   placeholder="Search by @username, name, or email..."
-                  className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-brand outline-none"
+                  className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-brand outline-none"
                 />
               </div>
               <button
@@ -1712,19 +1734,19 @@ export default function Chat() {
                 </div>
               )}
               {searchResults.map(u => (
-                <div key={u.id} className="py-2.5 flex justify-between items-center">
-                  <div>
-                    <h5 className="font-bold text-xs text-gray-900">
+                <div key={u.id} className="py-2.5 flex justify-between items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h5 className="font-bold text-xs text-gray-900 truncate">
                       {u.name}
                       {u.username && (
                         <span className="ml-1.5 text-[11px] font-semibold text-[#00a884]">@{u.username}</span>
                       )}
                     </h5>
-                    <p className="text-[10px] text-gray-400">{u.email}</p>
+                    <p className="text-[10px] text-gray-400 truncate">{u.email}</p>
                   </div>
                   <button
                     onClick={() => handleSendFriendRequest(u)}
-                    className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition flex items-center gap-1"
+                    className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition flex items-center gap-1 shrink-0"
                   >
                     <UserPlus size={12} /> Send Request
                   </button>

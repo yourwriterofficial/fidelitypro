@@ -199,8 +199,10 @@ export default function AdminLayout() {
   const isActive = (path: string) =>
     path === '/admin' ? location.pathname === '/admin' : location.pathname.startsWith(path);
 
+  const isMessagesPage = location.pathname === '/admin/inbox' || location.pathname === '/admin/chat';
+
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
+    <div className={isMessagesPage ? 'h-[100dvh] overflow-hidden bg-gray-50 flex flex-col md:flex-row' : 'min-h-screen bg-gray-50 flex flex-col md:flex-row'}>
 
       {/* ===== DESKTOP SIDEBAR (collapsible) ===== */}
       <aside data-print-hide="true" className={`bg-white border-r border-gray-100 hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:z-30 transition-[width] duration-200 print:!hidden ${collapsed ? 'md:w-20' : 'md:w-64'}`}>
@@ -305,7 +307,7 @@ export default function AdminLayout() {
       </aside>
 
       {/* ===== MAIN CONTENT ===== */}
-      <main className={`flex-1 min-h-screen flex flex-col min-w-0 max-w-full md:overflow-hidden transition-[margin] duration-200 print:m-0 print:p-0 print:overflow-visible ${collapsed ? 'md:ml-20' : 'md:ml-64'}`}>
+      <main className={`flex-1 ${isMessagesPage ? 'h-full overflow-hidden' : 'min-h-screen'} flex flex-col min-w-0 max-w-full md:overflow-hidden transition-[margin] duration-200 print:m-0 print:p-0 print:overflow-visible ${collapsed ? 'md:ml-20' : 'md:ml-64'}`}>
 
         {/* Mobile Header */}
         <header data-print-hide="true" className="md:hidden bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between fixed top-0 left-0 right-0 z-30 shadow-sm h-14 print:!hidden">
@@ -338,32 +340,46 @@ export default function AdminLayout() {
         </header>
 
         {/* Page content */}
-        <div className="flex-1 p-4 md:p-6 pb-24 md:pb-6 overflow-x-hidden w-full min-w-0 pt-[68px] md:pt-6 print:p-0 print:m-0 print:overflow-visible">
-          <Outlet />
+        <div className={
+          isMessagesPage
+            ? 'flex-1 flex flex-col min-h-0 w-full min-w-0 overflow-hidden pt-14 px-0 pb-[calc(62px+env(safe-area-inset-bottom,0px))] md:h-auto md:overflow-y-auto md:p-6 md:pt-6 md:pb-6 print:p-0 print:m-0 print:overflow-visible'
+            : 'flex-1 p-4 md:p-6 pb-24 md:pb-6 overflow-x-hidden w-full min-w-0 pt-[68px] md:pt-6 print:p-0 print:m-0 print:overflow-visible'
+        }>
+          {isMessagesPage ? (
+            <div className="flex-1 min-h-0 min-w-0 flex flex-col h-full">
+              <Outlet />
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </div>
 
         {/* Mobile Bottom Navigation */}
-        <nav data-print-hide="true" className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 flex items-center justify-around px-2 py-2 z-30 shadow-[0_-1px_12px_rgba(0,0,0,0.06)] print:!hidden">
+        <nav
+          data-print-hide="true"
+          className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 flex items-center justify-around px-2 py-2 z-30 shadow-[0_-1px_12px_rgba(0,0,0,0.06)] print:!hidden"
+          style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom, 0px))' }}
+        >
           {bottomNavItems.map(({ path, icon: Icon, label }) => {
             const active = isActive(path);
             return (
               <Link key={path} to={path}
-                className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl transition-all ${
+                className={`flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-xl transition-all ${
                   active ? 'text-gray-900' : 'text-gray-400 hover:text-gray-600'
                 }`}>
                 <div className={`p-1 rounded-lg ${active ? 'bg-gray-900/10' : ''}`}>
                   <Icon size={20} />
                 </div>
-                <span className="text-[10px] font-medium truncate max-w-[48px]">{label}</span>
+                <span className="text-[9.5px] font-medium truncate max-w-[60px] text-center">{label}</span>
               </Link>
             );
           })}
           <button onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-gray-400 hover:text-gray-600 transition">
+            className="flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-xl text-gray-400 hover:text-gray-600 transition">
             <div className="p-1 rounded-lg">
               <MoreHorizontal size={20} />
             </div>
-            <span className="text-[10px] font-medium">More</span>
+            <span className="text-[9.5px] font-medium">More</span>
           </button>
         </nav>
       </main>

@@ -391,8 +391,17 @@ export default function Layout() {
   const isActive = (path: string) =>
     path === '/app' ? location.pathname === '/app' : location.pathname.startsWith(path);
 
+  const isMessagesPage = location.pathname === '/app/chat';
+
   return (
-    <div className="min-h-screen md:h-screen bg-gray-50 flex flex-col md:flex-row md:overflow-hidden overflow-x-hidden" style={{ minHeight: '-webkit-fill-available' }}>
+    <div
+      className={
+        isMessagesPage
+          ? 'h-[100dvh] overflow-hidden bg-gray-50 flex flex-col md:flex-row'
+          : 'min-h-screen md:h-screen bg-gray-50 flex flex-col md:flex-row md:overflow-hidden overflow-x-hidden'
+      }
+      style={isMessagesPage ? undefined : { minHeight: '-webkit-fill-available' }}
+    >
 
       {/* ===== DESKTOP SIDEBAR (collapsible) ===== */}
       <aside className={`bg-white border-r border-gray-100 hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:z-30 transition-[width] duration-200 ${collapsed ? 'md:w-20' : 'md:w-64'}`}>
@@ -546,7 +555,7 @@ export default function Layout() {
       </aside>
 
       {/* ===== MAIN CONTENT AREA ===== */}
-      <main className={`flex-1 flex flex-col min-h-0 min-w-0 max-w-full md:overflow-hidden transition-[margin] duration-200 ${collapsed ? 'md:ml-20' : 'md:ml-64'}`}>
+      <main className={`flex-1 flex flex-col min-h-0 min-w-0 max-w-full ${isMessagesPage ? 'h-full overflow-hidden' : ''} md:overflow-hidden transition-[margin] duration-200 ${collapsed ? 'md:ml-20' : 'md:ml-64'}`}>
 
         {/* Mobile Header */}
         <header className="md:hidden bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between fixed top-0 left-0 right-0 z-30 shadow-sm h-14">
@@ -592,9 +601,13 @@ export default function Layout() {
         </header>
 
         {/* Page content */}
-        <div 
-          className="flex-1 flex flex-col min-h-0 md:overflow-y-auto overflow-x-hidden p-4 md:p-6 w-full min-w-0 pt-[68px] md:pt-6"
-          style={{ paddingBottom: 'var(--page-pb)' }}
+        <div
+          className={
+            isMessagesPage
+              ? 'flex-1 flex flex-col min-h-0 w-full min-w-0 overflow-hidden pt-14 px-0 pb-[calc(58px+env(safe-area-inset-bottom,0px))] md:h-auto md:overflow-y-auto md:p-6 md:pt-6 md:pb-6'
+              : 'flex-1 flex flex-col min-h-0 md:overflow-y-auto overflow-x-hidden p-4 md:p-6 w-full min-w-0 pt-[68px] md:pt-6'
+          }
+          style={isMessagesPage ? undefined : { paddingBottom: 'var(--page-pb)' }}
         >
           {(restricted || withdrawRestricted || investRestricted || stakeRestricted || propertyRestricted) && (
             <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 flex items-start gap-3 px-4 py-3.5 shadow-sm shrink-0">

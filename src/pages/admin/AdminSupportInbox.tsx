@@ -46,7 +46,7 @@ interface RegisteredUser {
   wallet_balance: number;
 }
 
-export default function AdminSupportInbox() {
+export default function AdminSupportInbox({ className }: { className?: string } = {}) {
   const [mailboxes] = useState<EmailMailbox[]>(SUPPORT_MAILBOXES);
   const [selectedMailboxId, setSelectedMailboxId] = useState<string>('all');
   const [filterQueue, setFilterQueue] = useState<'all' | 'open' | 'urgent' | 'pending' | 'resolved'>('all');
@@ -425,7 +425,7 @@ export default function AdminSupportInbox() {
   };
 
   return (
-    <div className="h-[calc(100dvh-170px)] md:h-[calc(100dvh-120px)] bg-white border border-slate-200 shadow-sm rounded-2xl flex flex-col overflow-hidden font-sans">
+    <div className={`${className || 'h-[calc(100dvh-170px)] md:h-[calc(100dvh-120px)]'} bg-white border-y sm:border border-slate-200 sm:shadow-sm rounded-none sm:rounded-2xl flex flex-col overflow-hidden font-sans`}>
       {/* ── Top Header Toolbar ────────────────────────────────────────────── */}
       <header className="h-auto sm:h-14 py-2.5 sm:py-0 bg-white border-b border-slate-200 px-3 sm:px-6 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-xs">
         <div className="flex items-center gap-2.5 min-w-0">

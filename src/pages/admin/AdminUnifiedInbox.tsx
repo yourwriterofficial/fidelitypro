@@ -11,7 +11,6 @@ import {
 } from '../../lib/supportInboxService';
 import AdminChat from './AdminChat';
 import AdminSupportInbox from './AdminSupportInbox';
-import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 type ChannelView = 'unified' | 'chat' | 'email';
 
@@ -214,92 +213,93 @@ export default function AdminUnifiedInbox() {
   }, [liveChats, directChats, emailThreads, search]);
 
   return (
-    <div className="space-y-4">
-      <AdminPageHeader
-        eyebrow="Member Communications"
-        title="Support & Messages"
-        subtitle="Unified in-app live chat and support email inbox."
-        actions={
-          <div className="flex items-center gap-1.5 bg-white/15 p-1 rounded-xl backdrop-blur-sm">
-            <button
-              type="button"
-              onClick={() => setView('unified')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                view === 'unified' ? 'bg-white text-emerald-900 shadow-sm' : 'text-emerald-100 hover:bg-white/10'
-              }`}
-            >
-              <Inbox size={14} />
-              All
-              {(unreadChatTotal + unreadEmailCount) > 0 && (
-                <span className="bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">
-                  {unreadChatTotal + unreadEmailCount}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('chat')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                view === 'chat' ? 'bg-white text-emerald-900 shadow-sm' : 'text-emerald-100 hover:bg-white/10'
-              }`}
-            >
-              <MessageSquare size={14} />
-              Live Chat
-              {unreadChatTotal > 0 && (
-                <span className="bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 rounded-full">
-                  {unreadChatTotal}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('email')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                view === 'email' ? 'bg-white text-emerald-900 shadow-sm' : 'text-emerald-100 hover:bg-white/10'
-              }`}
-            >
-              <Mail size={14} />
-              Support Email
-              {unreadEmailCount > 0 && (
-                <span className="bg-blue-600 text-white text-[10px] px-1.5 py-0.5 rounded-full">
-                  {unreadEmailCount}
-                </span>
-              )}
-            </button>
-          </div>
-        }
-      />
+    <div className="flex-1 min-h-0 flex flex-col gap-0 sm:gap-3 h-full">
+      {/* Compact Black Admin Bar */}
+      <div className="bg-gray-900 text-white px-3 sm:px-5 py-2.5 sm:py-3 rounded-none sm:rounded-2xl flex items-center justify-between gap-2 shrink-0 shadow-sm">
+        <div className="min-w-0">
+          <h1 className="text-sm sm:text-base font-bold tracking-tight truncate">Support &amp; Messages</h1>
+        </div>
+        <div className="flex items-center gap-1 bg-white/10 p-1 rounded-xl shrink-0">
+          <button
+            type="button"
+            onClick={() => setView('unified')}
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 ${
+              view === 'unified' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-300 hover:bg-white/10'
+            }`}
+          >
+            <Inbox size={13} />
+            <span>All</span>
+            {(unreadChatTotal + unreadEmailCount) > 0 && (
+              <span className="bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full leading-none">
+                {unreadChatTotal + unreadEmailCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('chat')}
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 ${
+              view === 'chat' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-300 hover:bg-white/10'
+            }`}
+          >
+            <MessageSquare size={13} />
+            <span className="hidden xs:inline">Live Chat</span>
+            <span className="xs:hidden">Chat</span>
+            {unreadChatTotal > 0 && (
+              <span className="bg-gray-900 text-white border border-white/20 text-[10px] px-1.5 py-0.5 rounded-full leading-none">
+                {unreadChatTotal}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('email')}
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 ${
+              view === 'email' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-300 hover:bg-white/10'
+            }`}
+          >
+            <Mail size={13} />
+            <span className="hidden xs:inline">Support Email</span>
+            <span className="xs:hidden">Email</span>
+            {unreadEmailCount > 0 && (
+              <span className="bg-blue-600 text-white text-[10px] px-1.5 py-0.5 rounded-full leading-none">
+                {unreadEmailCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
 
       {view === 'unified' ? (
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[220px]">
+        <div className="flex-1 min-h-0 flex flex-col bg-white rounded-none sm:rounded-2xl border-y sm:border border-gray-200 shadow-sm overflow-hidden">
+          <div className="p-3 sm:p-4 border-b border-gray-100 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+            <div className="relative flex-1 min-w-0">
               <Search size={15} className="absolute left-3 top-2.5 text-gray-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search across live chats and support emails..."
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30"
+                placeholder="Search chats and emails..."
+                className="w-full pl-9 pr-3 py-2 text-base sm:text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-900/20"
               />
             </div>
             <button
               type="button"
               onClick={loadUnifiedData}
               disabled={loadingUnified}
-              className="px-3 py-2 text-xs font-semibold border border-gray-200 rounded-xl hover:bg-gray-50 flex items-center gap-1.5 text-gray-700"
+              className="px-3 py-2 text-xs font-semibold border border-gray-200 rounded-xl hover:bg-gray-50 flex items-center gap-1.5 text-gray-700 shrink-0"
             >
               <RefreshCw size={14} className={loadingUnified ? 'animate-spin' : ''} />
-              Refresh
+              <span className="hidden sm:inline">Refresh</span>
             </button>
           </div>
 
           {unifiedItems.length === 0 ? (
-            <div className="p-10 text-center text-sm text-gray-500">
+            <div className="flex-1 flex items-center justify-center p-10 text-center text-sm text-gray-500">
               {loadingUnified ? 'Loading conversations...' : 'No conversations match your filter.'}
             </div>
           ) : (
-            <div className="divide-y divide-gray-100">
+            <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-gray-100">
               {unifiedItems.map((item) => (
                 <button
                   key={item.key}
@@ -315,14 +315,14 @@ export default function AdminUnifiedInbox() {
                       setView('email');
                     }
                   }}
-                  className="w-full text-left px-4 py-3.5 hover:bg-gray-50 transition flex items-start justify-between gap-4"
+                  className="w-full text-left px-3.5 sm:px-4 py-3.5 hover:bg-gray-50 transition flex items-start justify-between gap-3 sm:gap-4"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
                           item.channel === 'chat'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            ? 'bg-gray-900 text-white border-gray-900'
                             : item.channel === 'dm'
                             ? 'bg-purple-50 text-purple-700 border-purple-200'
                             : 'bg-blue-50 text-blue-700 border-blue-200'
@@ -359,9 +359,9 @@ export default function AdminUnifiedInbox() {
           )}
         </div>
       ) : view === 'chat' ? (
-        <AdminChat />
+        <AdminChat className="flex-1 min-h-0" />
       ) : (
-        <AdminSupportInbox />
+        <AdminSupportInbox className="flex-1 min-h-0" />
       )}
     </div>
   );

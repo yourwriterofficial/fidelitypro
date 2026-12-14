@@ -531,13 +531,13 @@ export default function Settings() {
       {activeTab === 'profile' && (
         <div className="space-y-6">
           <div className="bg-white rounded-3xl border border-gray-200/80 shadow-sm p-6 sm:p-8 space-y-6">
-            <div className="flex items-center gap-5">
-              <div className="w-16 h-16 bg-brand text-white text-2xl font-extrabold rounded-2xl flex items-center justify-center shadow-md">
+            <div className="flex items-center gap-4 sm:gap-5">
+              <div className="w-16 h-16 bg-brand text-white text-2xl font-extrabold rounded-2xl flex items-center justify-center shadow-md shrink-0">
                 {initials}
               </div>
-              <div>
-                <h2 className="text-lg font-bold text-gray-900">{profile?.name || 'Investor'}</h2>
-                <p className="text-xs text-gray-400">{profile?.email}</p>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg font-bold text-gray-900 truncate">{profile?.name || 'Investor'}</h2>
+                <p className="text-xs text-gray-400 truncate">{profile?.email}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200">
                     ID: #{profile?.id.substring(0, 8)}
