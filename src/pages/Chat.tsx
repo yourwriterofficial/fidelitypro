@@ -1590,7 +1590,7 @@ export default function Chat() {
               onSendDirectly={(translated) => handleSendMessage(translated)}
               partnerLanguageHint={activeFriend?.browser_language}
               currentUserId={profile?.id}
-              className="px-3 sm:px-4 pt-2 sm:pt-3 pb-1 bg-white border-t border-slate-100"
+              className="px-3 sm:px-4 py-1.5 bg-white border-t border-slate-100"
             />
             {/* WhatsApp-style Input Bar */}
             <form

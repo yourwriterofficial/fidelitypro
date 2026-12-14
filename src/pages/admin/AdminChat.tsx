@@ -867,7 +867,8 @@ export default function AdminChat({ className }: { className?: string } = {}) {
               onSendDirectly={(translated) => sendTextDirectly(translated)}
               partnerLanguageHint={activeUser?.browser_language}
               currentUserId={profile?.id}
-              className="px-3 sm:px-4 pt-2 sm:pt-3 pb-1 bg-white border-t border-gray-100"
+              variant="admin"
+              className="px-3 sm:px-4 py-1.5 bg-white border-t border-gray-100"
             />
             {/* Input reply form */}
             {/* Textarea: Enter inserts a line break; only the Send button submits. */}

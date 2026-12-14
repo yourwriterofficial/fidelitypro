@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Languages, Send, Check, X, RefreshCw, ChevronDown, BookOpen } from 'lucide-react';
+import { Languages, Send, Check, X, RefreshCw, ChevronDown, ChevronUp, BookOpen } from 'lucide-react';
 import { 
   SUPPORTED_LANGUAGES, 
   getSavedComposeLanguage, 
@@ -19,6 +19,7 @@ interface ChatTranslationBarProps {
   partnerLanguageHint?: string;
   currentUserId?: string;
   className?: string;
+  variant?: 'user' | 'admin';
 }
 
 export default function ChatTranslationBar({
@@ -29,7 +30,9 @@ export default function ChatTranslationBar({
   partnerLanguageHint,
   currentUserId,
   className = '',
+  variant = 'user',
 }: ChatTranslationBarProps) {
+  const isAdmin = variant === 'admin';
   const [targetLang, setTargetLang] = useState<string>(() => {
     return getSavedComposeLanguage(currentUserId) || 'en';
   });
@@ -40,6 +43,7 @@ export default function ChatTranslationBar({
 
   const [isTranslating, setIsTranslating] = useState(false);
   const [preview, setPreview] = useState<{ original: string; translated: string; targetName: string } | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [composeDropdownOpen, setComposeDropdownOpen] = useState(false);
   const [readingDropdownOpen, setReadingDropdownOpen] = useState(false);
 
@@ -120,58 +124,78 @@ export default function ChatTranslationBar({
   const partnerLangObj = partnerLanguageHint ? SUPPORTED_LANGUAGES.find(l => l.code === partnerLanguageHint) : null;
 
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={`space-y-1.5 ${className}`}>
       {/* ── PREVIEW CARD (Visible when translation generated) ────────────── */}
       {preview && (
-        <div className="bg-gradient-to-r from-indigo-50/90 to-blue-50/90 border border-indigo-200/80 rounded-2xl p-3.5 shadow-sm text-left animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <div className="flex items-center justify-between pb-2 border-b border-indigo-100 mb-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-900">
-              <Languages size={14} className="text-indigo-600" />
+        <div className={`rounded-2xl p-3 shadow-sm text-left border animate-in fade-in slide-in-from-bottom-2 duration-200 ${
+          isAdmin
+            ? 'bg-slate-50 border-slate-200'
+            : 'bg-emerald-50/70 border-emerald-200/80'
+        }`}>
+          <div className={`flex items-center justify-between pb-1.5 border-b mb-2 ${
+            isAdmin ? 'border-slate-200' : 'border-emerald-200/70'
+          }`}>
+            <div className={`flex items-center gap-1.5 text-xs font-bold ${
+              isAdmin ? 'text-gray-900' : 'text-emerald-950'
+            }`}>
+              <Languages size={14} className={isAdmin ? 'text-gray-900' : 'text-[#00a884]'} />
               <span>Preview Translation ({preview.targetName})</span>
             </div>
             <button
               type="button"
               onClick={() => setPreview(null)}
-              className="p-1 hover:bg-indigo-100 rounded-lg text-gray-400 hover:text-gray-700 transition"
+              className="p-1 hover:bg-black/5 rounded-lg text-gray-400 hover:text-gray-700 transition"
               title="Close preview"
             >
               <X size={14} />
             </button>
           </div>
 
-          <div className="space-y-2 text-xs">
-            <div className="bg-white/80 p-2.5 rounded-xl border border-indigo-100/60">
+          <div className="space-y-1.5 text-xs">
+            <div className="bg-white p-2 rounded-xl border border-slate-200/70">
               <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Original (Draft)</span>
               <p className="text-gray-700 whitespace-pre-wrap">{preview.original}</p>
             </div>
 
-            <div className="bg-indigo-600 text-white p-2.5 rounded-xl shadow-xs">
-              <span className="text-[10px] uppercase font-bold text-indigo-200 block mb-0.5">
+            <div className={`text-white p-2 rounded-xl shadow-xs ${
+              isAdmin ? 'bg-gray-900' : 'bg-[#00a884]'
+            }`}>
+              <span className={`text-[10px] uppercase font-bold block mb-0.5 ${
+                isAdmin ? 'text-gray-300' : 'text-emerald-100'
+              }`}>
                 {currentLangObj.flag} Translated ({preview.targetName})
               </span>
               <p className="font-medium whitespace-pre-wrap">{preview.translated}</p>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 mt-3 pt-2 border-t border-indigo-100/60">
+          <div className="flex items-center justify-end gap-2 mt-2.5 pt-2 border-t border-slate-200/60">
             <button
               type="button"
               onClick={() => setPreview(null)}
-              className="px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-100/80 rounded-xl transition font-medium"
+              className="px-2.5 py-1 text-xs text-gray-600 hover:bg-gray-100 rounded-lg transition font-medium"
             >
               Discard
             </button>
             <button
               type="button"
               onClick={handleApplyToInput}
-              className="px-3 py-1.5 text-xs bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200 rounded-xl transition font-semibold flex items-center gap-1"
+              className={`px-2.5 py-1 text-xs bg-white border rounded-lg transition font-semibold flex items-center gap-1 ${
+                isAdmin
+                  ? 'text-gray-900 border-gray-300 hover:bg-gray-100'
+                  : 'text-[#00a884] border-emerald-200 hover:bg-emerald-50'
+              }`}
             >
               <Check size={12} /> Use in Input
             </button>
             <button
               type="button"
               onClick={handleSendTranslated}
-              className="px-3.5 py-1.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition font-bold shadow-xs flex items-center gap-1"
+              className={`px-3 py-1 text-xs text-white rounded-lg transition font-bold shadow-xs flex items-center gap-1 ${
+                isAdmin
+                  ? 'bg-gray-900 hover:bg-gray-800'
+                  : 'bg-[#00a884] hover:bg-[#008f72]'
+              }`}
             >
               <Send size={12} /> Send Translated
             </button>
@@ -179,9 +203,49 @@ export default function ChatTranslationBar({
         </div>
       )}
 
-      {/* ── TOOLBAR: Language Pickers & Translate Trigger ─────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 px-0.5 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* ── COLLAPSIBLE HEADER STRIP ───────────────────────────────────────── */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setExpanded(!expanded)}
+          className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 hover:text-slate-900 py-1 transition min-w-0"
+        >
+          <Languages size={13} className={isAdmin ? 'text-gray-900 shrink-0' : 'text-[#00a884] shrink-0'} />
+          <span className="truncate">
+            Translate: <strong className="text-slate-900">{currentLangObj.flag} {currentLangObj.code.toUpperCase()}</strong>
+            <span className="text-slate-400 mx-1">·</span>
+            Read: <strong className="text-slate-900">{currentReadingObj.flag} {currentReadingObj.code.toUpperCase()}</strong>
+          </span>
+          {expanded ? <ChevronDown size={13} className="text-slate-400 shrink-0" /> : <ChevronUp size={13} className="text-slate-400 shrink-0" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleTranslateClick}
+          disabled={!currentDraft.trim() || isTranslating}
+          className={`flex items-center gap-1 px-2.5 py-1 disabled:opacity-40 rounded-lg font-bold transition text-[11px] border whitespace-nowrap shrink-0 ${
+            isAdmin
+              ? 'bg-gray-900 text-white border-gray-900 hover:bg-gray-800 disabled:hover:bg-gray-900'
+              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200 disabled:hover:bg-emerald-50'
+          }`}
+        >
+          {isTranslating ? (
+            <>
+              <RefreshCw size={11} className="animate-spin" />
+              <span>Translating...</span>
+            </>
+          ) : (
+            <>
+              <Languages size={11} />
+              <span>Translate &amp; Preview</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* ── EXPANDED LANGUAGE PICKERS ──────────────────────────────────────── */}
+      {expanded && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 pb-0.5 text-xs">
           {/* Outgoing target language selector */}
           <div className="relative">
             <button
@@ -190,12 +254,12 @@ export default function ChatTranslationBar({
                 setComposeDropdownOpen(!composeDropdownOpen);
                 setReadingDropdownOpen(false);
               }}
-              className="flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-medium transition text-[11px] border border-slate-200/60 dark:border-slate-700/60 whitespace-nowrap"
+              className="flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium transition text-[11px] border border-slate-200/80 whitespace-nowrap"
               title="Select language to translate your outgoing message into"
             >
-              <Languages size={12} className="text-indigo-600 dark:text-indigo-400" />
-              <span>Translate draft:</span>
-              <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1">
+              <Languages size={12} className={isAdmin ? 'text-gray-900' : 'text-[#00a884]'} />
+              <span>Draft:</span>
+              <span className="font-bold text-slate-900 flex items-center gap-1">
                 <span>{currentLangObj.flag}</span>
                 <span>{currentLangObj.name}</span>
               </span>
@@ -205,7 +269,7 @@ export default function ChatTranslationBar({
             {composeDropdownOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setComposeDropdownOpen(false)} />
-                <div className="absolute left-0 bottom-full mb-1 z-50 w-56 max-h-64 overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-100 dark:border-slate-800 p-1.5 divide-y divide-gray-50 dark:divide-slate-800">
+                <div className="absolute left-0 bottom-full mb-1 z-50 w-56 max-h-64 overflow-y-auto bg-white rounded-2xl shadow-xl border border-gray-100 p-1.5 divide-y divide-gray-50">
                   <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
                     Draft Translation Target
                   </div>
@@ -217,8 +281,10 @@ export default function ChatTranslationBar({
                         onClick={() => handleSelectComposeLanguage(lang.code)}
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-left text-xs transition ${
                           targetLang === lang.code
-                            ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-bold'
-                            : 'hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-slate-200'
+                            ? isAdmin
+                              ? 'bg-gray-100 text-gray-900 font-bold'
+                              : 'bg-emerald-50 text-emerald-700 font-bold'
+                            : 'hover:bg-gray-50 text-gray-700'
                         }`}
                       >
                         <span className="flex items-center gap-2">
@@ -242,12 +308,12 @@ export default function ChatTranslationBar({
                 setReadingDropdownOpen(!readingDropdownOpen);
                 setComposeDropdownOpen(false);
               }}
-              className="flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-medium transition text-[11px] border border-slate-200/60 dark:border-slate-700/60 whitespace-nowrap"
+              className="flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium transition text-[11px] border border-slate-200/80 whitespace-nowrap"
               title="Language you want to read all incoming messages in"
             >
-              <BookOpen size={12} className="text-emerald-600 dark:text-emerald-400" />
+              <BookOpen size={12} className={isAdmin ? 'text-gray-900' : 'text-[#00a884]'} />
               <span>Read in:</span>
-              <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1">
+              <span className="font-bold text-slate-900 flex items-center gap-1">
                 <span>{currentReadingObj.flag}</span>
                 <span>{currentReadingObj.name}</span>
               </span>
@@ -257,7 +323,7 @@ export default function ChatTranslationBar({
             {readingDropdownOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setReadingDropdownOpen(false)} />
-                <div className="absolute left-0 bottom-full mb-1 z-50 w-56 max-h-64 overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-100 dark:border-slate-800 p-1.5 divide-y divide-gray-50 dark:divide-slate-800">
+                <div className="absolute left-0 bottom-full mb-1 z-50 w-56 max-h-64 overflow-y-auto bg-white rounded-2xl shadow-xl border border-gray-100 p-1.5 divide-y divide-gray-50">
                   <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
                     Default Reading Language
                   </div>
@@ -269,8 +335,10 @@ export default function ChatTranslationBar({
                         onClick={() => handleSelectReadingLanguage(lang.code)}
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-left text-xs transition ${
                           readingLang === lang.code
-                            ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-bold'
-                            : 'hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-slate-200'
+                            ? isAdmin
+                              ? 'bg-gray-100 text-gray-900 font-bold'
+                              : 'bg-emerald-50 text-emerald-700 font-bold'
+                            : 'hover:bg-gray-50 text-gray-700'
                         }`}
                       >
                         <span className="flex items-center gap-2">
@@ -291,34 +359,16 @@ export default function ChatTranslationBar({
             <button
               type="button"
               onClick={() => handleSelectComposeLanguage(partnerLangObj.code)}
-              className="text-[10px] text-indigo-600 hover:underline flex items-center gap-1"
+              className={`text-[10px] hover:underline flex items-center gap-1 ${
+                isAdmin ? 'text-gray-700' : 'text-[#00a884]'
+              }`}
               title={`Partner uses ${partnerLangObj.name} browser`}
             >
-              <span>Match recipient's language ({partnerLangObj.flag} {partnerLangObj.name})</span>
+              <span>Match recipient ({partnerLangObj.flag} {partnerLangObj.name})</span>
             </button>
           )}
         </div>
-
-        {/* Translate action button */}
-        <button
-          type="button"
-          onClick={handleTranslateClick}
-          disabled={!currentDraft.trim() || isTranslating}
-          className="flex items-center gap-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-40 disabled:hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 rounded-lg font-bold transition text-[11px] border border-indigo-200/60 dark:border-indigo-800/60 whitespace-nowrap shrink-0"
-        >
-          {isTranslating ? (
-            <>
-              <RefreshCw size={11} className="animate-spin text-indigo-600 dark:text-indigo-400" />
-              <span>Translating...</span>
-            </>
-          ) : (
-            <>
-              <Languages size={11} className="text-indigo-600 dark:text-indigo-400" />
-              <span>Translate & Preview</span>
-            </>
-          )}
-        </button>
-      </div>
+      )}
     </div>
   );
 }
